@@ -22,3 +22,6 @@ The glow (bloom) switches off automatically on slow devices. To force it on for 
 
 ## Hosting
 Any static hosting works: GitHub Pages, Netlify, Vercel, Cloudflare Pages, or classic webspace (FTP upload).
+
+## SIDEQUEST
+The `sidequest/` folder contains the SIDEQUEST PWA (React/Supabase). See [`sidequest/README.md`](sidequest/README.md).

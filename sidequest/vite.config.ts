@@ -9,7 +9,9 @@ function serviceWorker(): Plugin {
     name: 'sidequest-sw',
     apply: 'build',
     generateBundle(_, bundle) {
-      const assets = Object.keys(bundle).filter((f) => !f.endsWith('.map'))
+      const assets = Object.keys(bundle).filter(
+        (f) => !f.endsWith('.map') && !f.endsWith('.woff') && !/(cyrillic|greek|vietnamese)/.test(f),
+      )
       const version = Date.now().toString(36)
       const tpl = readFileSync(new URL('./src/sw-template.js', import.meta.url), 'utf8')
       this.emitFile({

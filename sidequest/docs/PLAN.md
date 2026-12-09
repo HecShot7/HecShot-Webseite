@@ -1,0 +1,89 @@
+# SIDEQUEST – Technischer Implementierungsplan
+
+> Your World. Your Story. Your Game.
+
+## 1. Architektur
+
+```
+┌──────────── PWA (React 19 · TypeScript · Tailwind v4 · motion) ────────────┐
+│ Screens: Boot/Auth · Onboarding · World · Quests · Phone · Crew · Player   │
+│ Overlays: Mission · Editor · Chat · Settings · Mission Complete            │
+│                                                                            │
+│ GameProvider (store.tsx) ── Snapshot ──▶ UI                                │
+│        │ act(fn) → Backend-RPC → refresh() → digest (Toasts / Rewards)     │
+│        ▼                                                                   │
+│ Backend-Interface ─┬─ SupabaseBackend (Produktion)                         │
+│                    └─ DemoBackend (localStorage, klar markierter Demo-Modus)│
+└────────────────────────────────────────────────────────────────────────────┘
+            │ supabase-js (anon key + Nutzer-JWT, RLS)
+            ▼
+┌──────────── Supabase ──────────────────────────────────────────────────────┐
+│ Auth · Postgres (RLS überall) · RPCs (security definer) · Realtime ·       │
+│ Storage (private Buckets: avatars, mission-media, chat-media)              │
+└────────────────────────────────────────────────────────────────────────────┘
+Karte: MapLibre GL + OpenStreetMap-Daten (OpenFreeMap-Vektortiles, eigener „Vice Night“-Style)
+Suche: Nominatim (nur auf Absenden, kein Autocomplete-Spam) · Navigation: externe Apps
+```
+
+**Grundsatz:** Der Client *zeigt* Spielwerte, er *berechnet* sie nie verbindlich.
+Jede Belohnung entsteht in einer Postgres-Funktion, in einer Transaktion, mit Unique-Constraints als letzter Schutz.
+
+## 2. Datenmodell (Migration `supabase/migrations/20261209000000_core_game.sql`)
+
+| Bereich | Tabellen |
+|---|---|
+| Spieler | `profiles`, `user_settings`, `player_skills` |
+| Beziehungen | `connections` (eindeutiges Paar, Typ partner/friend/family/crew, Bond, Duo-Level, Block) |
+| Missionen | `missions`, `mission_objectives`, `mission_assignments` (unique mission+assignee), `mission_completions` (unique assignment) |
+| Routinen | `recurring_quests`, `quest_completions` (unique quest+Tag), `goals` |
+| Ökonomie | `xp_transactions`, `credit_transactions`, `bond_transactions` (unique Quelle) |
+| Welt | `saved_locations` (Orte, Safehouses – privat oder mit Verbindung geteilt) |
+| Kommunikation | `conversations`, `conversation_members`, `messages`, `notifications` |
+| Balancing | `game_config` (Reward-Tabelle, Kurven, Ränge, Caps – serverseitig änderbar) |
+
+Fortschrittsspalten (`xp_total`, `credits`, `bond_points` …) haben **keine** Update-Grants für Clients;
+sie ändern sich ausschließlich über `book_rewards()` / `grant_mission_rewards()`.
+
+## 3. Spielmechanik
+
+- **Belohnungstabelle** (fix aus der Spezifikation, in `game_config`):
+  Mini 20/10/2 · Easy 50/25/5 · Normal 100/50/10 · Hard 200/100/20 · Epic 400/200/40 · Legendary 750/375/75 (XP/Credits/Bond).
+- **Exactly-once:** `mission_completions.assignment_id` und `*_transactions.source` sind unique;
+  Statuswechsel nur über RPCs mit `for update`-Locks.
+- **Anti-Farming:**
+  - Eigene Missionen/Quests: max. 600 XP pro Tag (Credits proportional gekürzt), max. Schwierigkeit „Hard“; Daily Quests max. „Normal“.
+  - Missionen von anderen: max. 8 belohnte Missionen pro Auftraggeber und Tag.
+  - Auftraggeber erhält keine XP für Missionen an andere; Bond gibt es nur bei bestätigter Verbindung.
+  - Co-op/Joint: Bond ×1,5.
+- **Abschlussarten:** Selbstbestätigung, Auftraggeber bestätigt, Foto, Messwert, Checkliste, GPS-Check-in (Radius + Genauigkeitstoleranz ≤ 50 m, serverseitig geprüft), gemeinsamer Abschluss.
+- **Level:** XP-Kurve `100 · L^1,25`, Ränge Rookie → Main Character; Duo-Level aus Bond (`40 · L^1,2`); Skills mit eigener Kurve.
+- **Missionsstatus:** draft, available, scheduled, accepted, in_progress, paused, awaiting_confirmation, completed, declined, expired, cancelled.
+
+## 4. Sicherheit & Datenschutz
+
+- RLS auf jeder Tabelle; Sichtbarkeit von Profilen nur für verbundene Spieler (`can_see_profile`), keine öffentlichen Profile.
+- Interne Funktionen: `execute` für `anon`/`authenticated` entzogen. Nur die Client-RPCs sind aufrufbar.
+- Storage: private Buckets, Pfad beginnt mit der User-ID, Auslieferung über Signed URLs.
+- Standort: nur bei geöffneter Karte (`watchPosition` stoppt beim Verlassen/Hintergrund), Einwilligung jederzeit widerrufbar, Standort-Teilen im Chat ist einmalig und explizit. Kein Hintergrund-Tracking.
+- Blockieren, Datenexport (`export_my_data`, JSON) und Kontolöschung (`delete_my_account`, kaskadierend + Storage) sind in den Einstellungen.
+- Keine Gesundheitsdaten-Anbindung; Werte werden manuell eingetragen.
+- Im Frontend liegt nur der öffentliche Anon-Key; der Service-Role-Key wird nie benötigt.
+
+## 5. Phasen
+
+**Phase 1 (umgesetzt):** Gaming-UI, Auth, Onboarding mit Tutorial-Mission, Charakter, Verbindungen per Code/Link,
+OSM-Karte mit Markern/Suche/Standort/GPS-Check-in/Orten/Safehouses, Missionen erstellen/senden/annehmen/verschieben/abstimmen/abschließen/bestätigen,
+Daily Quests & Ziele, XP/Credits/Bond/Level/Skills, Realtime-Chat mit „Als Mission senden“, Mission-Complete-Sequenz, Benachrichtigungen mit Ruhezeiten, PWA.
+
+**Phase 2 (nicht gebaut, bewusst ohne Platzhalter):** Credits-Shop & Belohnungen einlösen, Achievements/Titel-Sammlung, Missionsketten/Storylines,
+Push-Benachrichtigungen (Web Push via Edge Function), Crew-Gruppen mit gemeinsamen Zielen, Kalender-Integration.
+
+**Phase 3:** Events/Saisons, Random Events nach Ort/Zeit, Health-Integrationen über native Wrapper, Moderation & Reporting, Analytics ohne Tracking-Profile.
+
+## 6. Tests
+
+| Ebene | Befehl | Inhalt |
+|---|---|---|
+| Datenbank | `npm run test:db` | Echte Postgres-Instanz mit Supabase-Stubs: kompletter Loop, RLS-Angriffe, Doppelbuchung, Caps, GPS, Ablauf, Block, Export, Löschung |
+| Regeln | `npm test` | Belohnungstabelle, Kurven, Ränge, Caps, GPS, Quest-Perioden |
+| End-to-End | `npm run test:e2e` | Zwei Tabs im Demo-Modus: A erstellt → B sieht Mission in Chat & Karte → nimmt an → schließt ab → A bestätigt → einmalige Belohnung → Mission Complete → gemeinsamer Bond |

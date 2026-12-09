@@ -1,0 +1,259 @@
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import * as maplibregl from 'maplibre-gl'
+import type { Map as MlMap, Marker } from 'maplibre-gl'
+import type { FeatureCollection } from 'geojson'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+
+// the bundler moves maplibre into our chunk, so tell it where its worker lives
+maplibregl.setWorkerUrl(new URL(workerUrl, location.href).href)
+import { viceStyle } from './style'
+import { iconSvg } from '../components/Icon'
+import type { Pos } from '../lib/geo'
+
+export interface MapPoint {
+  id: string
+  lat: number
+  lng: number
+  color: string
+  icon: string
+  label: string
+  shape: 'mission' | 'place'
+  emphasis?: 'active' | 'normal' | 'dim'
+}
+
+export interface WorldMapHandle {
+  flyTo(lat: number, lng: number, zoom?: number): void
+  fit(points: { lat: number; lng: number }[]): void
+  center(): { lat: number; lng: number }
+}
+
+interface Props {
+  points: MapPoint[]
+  player: Pos | null
+  route: { lat: number; lng: number } | null
+  draft: { lat: number; lng: number } | null
+  onPointClick(id: string): void
+  onLongPress(lat: number, lng: number): void
+  onTap?(lat: number, lng: number): void
+  onTilesError?(failed: boolean): void
+  initial?: { lat: number; lng: number; zoom: number }
+  flat?: boolean
+}
+
+function markerHtml(p: MapPoint) {
+  const dim = p.emphasis === 'dim'
+  if (p.shape === 'place') {
+    return `<div class="sq-pin" style="--c:${p.color};opacity:${dim ? 0.6 : 1}">
+      <div style="width:30px;height:30px;border-radius:999px;display:grid;place-items:center;background:#13121A;border:2px solid ${p.color};box-shadow:0 0 14px ${p.color}66;color:${p.color}">${iconSvg(p.icon, 15)}</div>
+    </div>`
+  }
+  const active = p.emphasis === 'active'
+  return `<div class="sq-pin ${active ? 'marker-float' : ''}" style="position:relative;opacity:${dim ? 0.55 : 1}">
+    ${active ? `<span class="marker-pulse" style="position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:999px;border:2px solid ${p.color}"></span>` : ''}
+    <div style="width:${active ? 38 : 32}px;height:${active ? 38 : 32}px;transform:rotate(45deg);border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,${p.color},${p.color}aa);box-shadow:0 0 18px ${p.color}88, inset 0 0 0 2px #13121A55">
+      <span style="transform:rotate(-45deg);color:#13121A;display:grid">${iconSvg(p.icon, active ? 19 : 16, '#13121A', 2.4)}</span>
+    </div>
+  </div>`
+}
+
+function routeData(from: Pos | null, to: { lat: number; lng: number } | null): FeatureCollection {
+  if (!from || !to) return { type: 'FeatureCollection', features: [] }
+  return {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[from.lng, from.lat], [to.lng, to.lat]] } }],
+  }
+}
+
+export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(props, ref) {
+  const el = useRef<HTMLDivElement>(null)
+  const map = useRef<MlMap | null>(null)
+  const markers = useRef(new Map<string, { marker: Marker; html: string }>())
+  const playerMarker = useRef<Marker | null>(null)
+  const draftMarker = useRef<Marker | null>(null)
+  const cb = useRef(props)
+  cb.current = props
+  const [failed, setFailed] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(false)
+
+  useImperativeHandle(ref, () => ({
+    flyTo(lat, lng, zoom) {
+      map.current?.flyTo({ center: [lng, lat], zoom: zoom ?? Math.max(map.current.getZoom(), 14), speed: 1.4, curve: 1.5, essential: true })
+    },
+    fit(points) {
+      if (!map.current || !points.length) return
+      if (points.length === 1) return void map.current.flyTo({ center: [points[0].lng, points[0].lat], zoom: 14 })
+      const b = new maplibregl.LngLatBounds()
+      points.forEach((p) => b.extend([p.lng, p.lat]))
+      map.current.fitBounds(b, { padding: { top: 170, bottom: 220, left: 50, right: 50 }, maxZoom: 15, duration: 1200 })
+    },
+    center() {
+      const c = map.current?.getCenter()
+      return { lat: c?.lat ?? 0, lng: c?.lng ?? 0 }
+    },
+  }))
+
+  // init
+  useEffect(() => {
+    if (!el.current) return
+    let m: MlMap
+    try {
+      const init = cb.current.initial ?? { lat: 51.16, lng: 10.45, zoom: 5.3 }
+      m = new maplibregl.Map({
+        container: el.current,
+        style: viceStyle(),
+        center: [init.lng, init.lat],
+        zoom: init.zoom,
+        pitch: cb.current.flat ? 0 : 38,
+        maxPitch: 60,
+        attributionControl: { compact: true },
+        dragRotate: true,
+        fadeDuration: 200,
+      })
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : 'WebGL nicht verfügbar')
+      return
+    }
+    map.current = m
+    let tileErrors = 0
+    m.on('error', (e) => {
+      const msg = String((e as unknown as { error?: { message?: string } }).error?.message ?? '')
+      if (/Failed to fetch|NetworkError|AJAXError|load/i.test(msg)) {
+        tileErrors++
+        if (tileErrors > 3) cb.current.onTilesError?.(true)
+      }
+    })
+    m.on('data', (e) => {
+      if ((e as { dataType?: string }).dataType === 'source' && tileErrors > 0 && m.areTilesLoaded()) {
+        tileErrors = 0
+        cb.current.onTilesError?.(false)
+      }
+    })
+    m.on('load', () => {
+      m.addSource('route', { type: 'geojson', data: routeData(null, null) })
+      m.addLayer({ id: 'route-glow', type: 'line', source: 'route', paint: { 'line-color': '#F498C3', 'line-width': 10, 'line-opacity': 0.18, 'line-blur': 6 } })
+      m.addLayer({
+        id: 'route',
+        type: 'line',
+        source: 'route',
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#F498C3', 'line-width': 3, 'line-dasharray': [0.1, 2] },
+      })
+      setLoaded(true)
+    })
+
+    // long press (touch) + right click (desktop) → mark a place
+    let timer: number | undefined
+    let start: { x: number; y: number } | null = null
+    const cancel = () => {
+      window.clearTimeout(timer)
+      start = null
+    }
+    m.on('touchstart', (e) => {
+      if (e.originalEvent.touches.length > 1) return cancel()
+      start = { x: e.point.x, y: e.point.y }
+      const ll = e.lngLat
+      timer = window.setTimeout(() => {
+        if (start) cb.current.onLongPress(ll.lat, ll.lng)
+      }, 550)
+    })
+    m.on('touchmove', (e) => {
+      if (start && Math.hypot(e.point.x - start.x, e.point.y - start.y) > 10) cancel()
+    })
+    m.on('touchend', cancel)
+    m.on('dragstart', cancel)
+    m.on('contextmenu', (e) => cb.current.onLongPress(e.lngLat.lat, e.lngLat.lng))
+    m.on('click', (e) => cb.current.onTap?.(e.lngLat.lat, e.lngLat.lng))
+    return () => {
+      cancel()
+      m.remove()
+      map.current = null
+      markers.current.clear()
+    }
+  }, [])
+
+  // markers diff
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const next = new Set(props.points.map((p) => p.id))
+    for (const [id, entry] of markers.current) {
+      if (!next.has(id)) {
+        entry.marker.remove()
+        markers.current.delete(id)
+      }
+    }
+    for (const p of props.points) {
+      const html = markerHtml(p)
+      const existing = markers.current.get(p.id)
+      if (existing) {
+        existing.marker.setLngLat([p.lng, p.lat])
+        if (existing.html !== html) {
+          existing.marker.getElement().innerHTML = html
+          existing.html = html
+        }
+        continue
+      }
+      const node = document.createElement('button')
+      node.type = 'button'
+      node.setAttribute('aria-label', p.label)
+      node.style.cssText = 'background:none;border:0;padding:0;cursor:pointer'
+      node.innerHTML = html
+      node.addEventListener('click', (ev) => {
+        ev.stopPropagation()
+        cb.current.onPointClick(p.id)
+      })
+      const marker = new maplibregl.Marker({ element: node, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(m)
+      markers.current.set(p.id, { marker, html })
+    }
+  }, [props.points])
+
+  // player
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    if (!props.player) {
+      playerMarker.current?.remove()
+      playerMarker.current = null
+      return
+    }
+    if (!playerMarker.current) {
+      const node = document.createElement('div')
+      node.setAttribute('aria-label', 'Dein Standort')
+      node.innerHTML = `<div style="position:relative;width:22px;height:22px">
+        <span class="marker-pulse" style="position:absolute;inset:0;border-radius:999px;background:#A18AFF55"></span>
+        <span style="position:absolute;inset:3px;border-radius:999px;background:#A18AFF;border:3px solid #F3EFEF;box-shadow:0 0 16px #A18AFF"></span>
+      </div>`
+      playerMarker.current = new maplibregl.Marker({ element: node }).setLngLat([props.player.lng, props.player.lat]).addTo(m)
+    } else playerMarker.current.setLngLat([props.player.lng, props.player.lat])
+  }, [props.player])
+
+  // draft pin (long-press target)
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    draftMarker.current?.remove()
+    draftMarker.current = null
+    if (!props.draft) return
+    const node = document.createElement('div')
+    node.innerHTML = `<div class="marker-float" style="color:#F3EFEF;filter:drop-shadow(0 0 10px #F498C3)">${iconSvg('pin', 34, '#F498C3', 2.2)}</div>`
+    draftMarker.current = new maplibregl.Marker({ element: node, anchor: 'bottom' }).setLngLat([props.draft.lng, props.draft.lat]).addTo(m)
+  }, [props.draft])
+
+  // route line
+  useEffect(() => {
+    const src = map.current?.getSource('route') as maplibregl.GeoJSONSource | undefined
+    src?.setData(routeData(props.player, props.route))
+  }, [props.player, props.route, loaded])
+
+  if (failed) {
+    return (
+      <div className="absolute inset-0 grid place-items-center bg-midnight p-8 text-center">
+        <div>
+          <p className="display text-2xl">Karte nicht verfügbar</p>
+          <p className="mt-2 text-sm text-mute">Dein Browser unterstützt kein WebGL ({failed}). Missionen findest du unter Quests.</p>
+        </div>
+      </div>
+    )
+  }
+  return <div ref={el} className="absolute inset-0" aria-label="Weltkarte" role="application" />
+})
