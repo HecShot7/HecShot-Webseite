@@ -1,45 +1,79 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { ACCESSORIES, AvatarArt, BGS, HAIR_COLORS, HAIR_NAMES, OUTFITS, SKIN } from './Avatar'
+import { AvatarArt } from './Avatar'
 import { Icon } from './Icon'
-import type { AvatarConfig } from '../lib/types'
+import { canWear, isFree, itemsFor, lockReason, randomAvatar, RARITY, SLOT_LABEL, type AvatarConfig, type Item, type Slot, type UnlockProgress } from '../game/wardrobe'
 import { sfx } from '../lib/sfx'
 
-export const randomAvatar = (): AvatarConfig => ({
-  skin: Math.floor(Math.random() * SKIN.length),
-  hair: Math.floor(Math.random() * HAIR_NAMES.length),
-  hairColor: Math.floor(Math.random() * HAIR_COLORS.length),
-  outfit: Math.floor(Math.random() * OUTFITS.length),
-  accessory: Math.floor(Math.random() * ACCESSORIES.length),
-  bg: Math.floor(Math.random() * BGS.length),
-})
+export { randomAvatar }
 
+const GROUPS: { id: string; label: string; slots: Slot[] }[] = [
+  { id: 'body', label: 'Körper', slots: ['skin', 'eyes'] },
+  { id: 'hair', label: 'Haare', slots: ['hair', 'hairColor', 'beard'] },
+  { id: 'top', label: 'Outfit', slots: ['top'] },
+  { id: 'extras', label: 'Extras', slots: ['head', 'face', 'neck'] },
+  { id: 'scene', label: 'Kulisse', slots: ['scene'] },
+]
+const FACE_SLOTS: Slot[] = ['eyes', 'hair', 'beard', 'head', 'face']
+
+/**
+ * Character creator. Shows every item of a slot: wearable ones can be picked,
+ * the others carry their price or unlock condition and lead to the shop (onShop).
+ * Without onShop (onboarding) only wearable items are listed.
+ */
 export function CharacterCreator({
   value,
   onChange,
+  owned,
+  progress,
+  onShop,
   photoUrl,
   onPhoto,
   onRemovePhoto,
 }: {
   value: AvatarConfig
   onChange(v: AvatarConfig): void
+  owned: ReadonlySet<string>
+  progress: UnlockProgress
+  onShop?(item: Item): void
   photoUrl?: string | null
   onPhoto?(f: File): void
   onRemovePhoto?(): void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
-  const set = (k: keyof AvatarConfig, v: number) => {
+  const [group, setGroup] = useState(GROUPS[0].id)
+  const wearable = (i: Item) => canWear(i, owned, progress)
+  const pick = (i: Item) => {
+    if (!wearable(i)) {
+      sfx.tap()
+      onShop?.(i)
+      return
+    }
     sfx.tap()
-    onChange({ ...value, [k]: v })
+    onChange({ ...value, [i.slot]: i.id })
   }
+  const current = GROUPS.find((g) => g.id === group)!
+
   return (
     <div>
       <div className="relative mx-auto aspect-square w-52">
         <div className="absolute inset-0 rounded-full bg-gradient-to-b from-pink/40 to-violet/20 blur-2xl" />
-        <motion.div key={photoUrl ? 'photo' : JSON.stringify(value)} initial={{ scale: 0.94, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} className="relative h-full w-full overflow-hidden rounded-[36px] border-2 border-white/10">
+        <motion.div
+          key={photoUrl ? 'photo' : JSON.stringify(value)}
+          initial={{ scale: 0.95, opacity: 0.7 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="relative h-full w-full overflow-hidden rounded-[36px] border-2 border-white/10"
+        >
           {photoUrl ? <img src={photoUrl} alt="Profilbild" className="h-full w-full object-cover" /> : <AvatarArt config={value} className="h-full w-full" />}
         </motion.div>
-        <button className="glass absolute -right-2 -bottom-2 grid h-12 w-12 place-items-center rounded-2xl" onClick={() => onChange(randomAvatar())} aria-label="Zufälliger Charakter">
+        <button
+          className="glass absolute -right-2 -bottom-2 grid h-12 w-12 place-items-center rounded-2xl"
+          onClick={() => {
+            sfx.tap()
+            onChange(randomAvatar())
+          }}
+          aria-label="Zufälliger Charakter"
+        >
           <Icon name="dice" />
         </button>
       </div>
@@ -58,72 +92,77 @@ export function CharacterCreator({
         </div>
       )}
 
-      <div className={`mt-5 space-y-4 ${photoUrl ? 'pointer-events-none opacity-40' : ''}`}>
-        <Row label="Haut">
-          {SKIN.map((c, i) => (
-            <Swatch key={c} color={c} active={value.skin === i} onClick={() => set('skin', i)} label={`Hautton ${i + 1}`} />
-          ))}
-        </Row>
-        <Row label="Frisur">
-          {HAIR_NAMES.map((n, i) => (
-            <button key={n} className="chip !text-[0.72rem]" aria-pressed={value.hair === i} onClick={() => set('hair', i)}>
-              {n}
+      <div className={photoUrl ? 'pointer-events-none opacity-40' : ''}>
+        <div role="tablist" aria-label="Bereich" className="no-scrollbar -mx-1 mt-5 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {GROUPS.map((g) => (
+            <button key={g.id} role="tab" aria-selected={group === g.id} className="chip shrink-0" aria-pressed={group === g.id} onClick={() => setGroup(g.id)}>
+              {g.label}
             </button>
           ))}
-        </Row>
-        <Row label="Haarfarbe">
-          {HAIR_COLORS.map((c, i) => (
-            <Swatch key={c} color={c} active={value.hairColor === i} onClick={() => set('hairColor', i)} label={`Haarfarbe ${i + 1}`} />
-          ))}
-        </Row>
-        <Row label="Outfit">
-          {OUTFITS.map((o, i) => (
-            <button key={o.name} className="chip !text-[0.72rem]" aria-pressed={value.outfit === i} onClick={() => set('outfit', i)}>
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: o.color }} /> {o.name}
-            </button>
-          ))}
-        </Row>
-        <Row label="Extra">
-          {ACCESSORIES.map((n, i) => (
-            <button key={n} className="chip !text-[0.72rem]" aria-pressed={value.accessory === i} onClick={() => set('accessory', i)}>
-              {n}
-            </button>
-          ))}
-        </Row>
-        <Row label="Hintergrund">
-          {BGS.map(([a, b], i) => (
-            <button
-              key={i}
-              onClick={() => set('bg', i)}
-              aria-label={`Hintergrund ${i + 1}`}
-              aria-pressed={value.bg === i}
-              className={`h-9 w-9 shrink-0 rounded-xl transition ${value.bg === i ? 'ring-2 ring-ink ring-offset-2 ring-offset-midnight' : ''}`}
-              style={{ background: `linear-gradient(180deg, ${a}, ${b})` }}
-            />
-          ))}
-        </Row>
+        </div>
+
+        <div className="mt-4 space-y-5">
+          {current.slots.map((slot) => {
+            const all = itemsFor(slot)
+            const list = onShop ? all : all.filter(wearable)
+            const hidden = all.length - list.length
+            return (
+              <div key={slot}>
+                <div className="label mb-2">{SLOT_LABEL[slot]}</div>
+                <div className="flex flex-wrap gap-2">
+                  {list.map((i) => (
+                    <Option key={i.id} item={i} value={value} active={value[slot] === i.id} wearable={wearable(i)} owned={owned.has(i.id)} progress={progress} onPick={() => pick(i)} />
+                  ))}
+                </div>
+                {hidden > 0 && (
+                  <p className="mt-2 flex items-center gap-1.5 text-xs text-mute">
+                    <Icon name="lock" size={13} /> {hidden} weitere im Shop – mit Credits aus Missionen
+                  </p>
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
     </div>
   )
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="label mb-2">{label}</div>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </div>
+function Option({ item, value, active, wearable, owned, progress, onPick }: { item: Item; value: AvatarConfig; active: boolean; wearable: boolean; owned: boolean; progress: UnlockProgress; onPick(): void }) {
+  const lock = lockReason(item, progress)
+  const badge = wearable ? null : lock ? (
+    <span className="flex items-center gap-0.5">
+      <Icon name="lock" size={10} strokeWidth={2.4} /> {item.minLevel && progress.level < item.minLevel ? `Lv ${item.minLevel}` : 'Bonus'}
+    </span>
+  ) : (
+    <span className="flex items-center gap-0.5">
+      <Icon name="coin" size={10} strokeWidth={2.4} /> {item.price}
+    </span>
   )
-}
+  const ring = active ? 'ring-2 ring-ink ring-offset-2 ring-offset-midnight' : ''
+  const label = `${item.name}${wearable ? '' : lock ? ` – gesperrt: ${lock.text}` : ` – ${item.price} Credits`}`
+  const rarity = !isFree(item) && RARITY[item.rarity].color
 
-function Swatch({ color, active, onClick, label }: { color: string; active: boolean; onClick(): void; label: string }) {
+  if (item.slot === 'skin' || item.slot === 'hairColor') {
+    return (
+      <button onClick={onPick} aria-label={label} aria-pressed={active} title={item.name} className="relative flex flex-col items-center gap-1">
+        <span
+          className={`block h-10 w-10 rounded-full transition ${ring} ${wearable ? '' : 'opacity-45'}`}
+          style={{ background: item.c2 ? `linear-gradient(135deg, ${item.c}, ${item.c2})` : item.c }}
+        />
+        {badge && <span className="text-[10px] font-semibold text-gold">{badge}</span>}
+      </button>
+    )
+  }
+  const thumb = { ...value, [item.slot]: item.id }
   return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      aria-pressed={active}
-      className={`h-9 w-9 shrink-0 rounded-full transition ${active ? 'ring-2 ring-ink ring-offset-2 ring-offset-midnight' : ''}`}
-      style={{ background: color }}
-    />
+    <button onClick={onPick} aria-label={label} aria-pressed={active} className="flex w-[76px] flex-col items-center gap-1 text-center">
+      <span className={`relative block h-[68px] w-[68px] overflow-hidden rounded-2xl bg-asphalt transition ${ring}`} style={rarity ? { boxShadow: `inset 0 0 0 1.5px ${rarity}` } : undefined}>
+        <AvatarArt config={thumb} view={FACE_SLOTS.includes(item.slot) ? 'face' : 'full'} className={`h-full w-full ${wearable ? '' : 'opacity-45 grayscale-[.4]'}`} />
+        {badge && <span className="absolute inset-x-0 bottom-0 flex justify-center bg-midnight/80 py-0.5 text-[10px] font-semibold text-gold">{badge}</span>}
+        {owned && !active && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-success" aria-hidden />}
+      </span>
+      <span className="w-full truncate text-[11px] leading-tight text-mute">{item.name}</span>
+    </button>
   )
 }

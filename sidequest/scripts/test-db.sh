@@ -15,4 +15,6 @@ PSQL=("${RUNAS[@]}" psql -h "$DIR" -p 54329 -U postgres -v ON_ERROR_STOP=1 -q)
 "${PSQL[@]}" -d sq -f supabase/tests/00_supabase_stub.sql >/dev/null
 for f in supabase/migrations/*.sql; do "${PSQL[@]}" -d sq -f "$f" >/dev/null; done
 echo "✓ migrations applied"
-"${PSQL[@]}" -d sq -o /dev/null -f supabase/tests/10_gameplay_loop.sql 2>&1 | sed -E "s/^psql:[^ ]+ NOTICE:  //"
+for f in supabase/tests/[1-9]*.sql; do
+  "${PSQL[@]}" -d sq -o /dev/null -f "$f" 2>&1 | sed -E "s/^psql:[^ ]+ NOTICE:  //"
+done

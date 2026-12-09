@@ -1,0 +1,254 @@
+/**
+ * Wardrobe & shop catalog. Every piece a character can wear is an item.
+ * Free starter items can be worn by everyone; the rest are bought with Credits
+ * and may additionally require a level, completed missions or a duo level.
+ *
+ * Mirrored 1:1 in supabase/migrations/20261210000000_wardrobe.sql (checked by wardrobe.test.ts).
+ */
+
+export const SLOTS = ['skin', 'eyes', 'hair', 'hairColor', 'beard', 'top', 'head', 'face', 'neck', 'scene'] as const
+export type Slot = (typeof SLOTS)[number]
+export type AvatarConfig = Record<Slot, string>
+export type Rarity = 'basic' | 'common' | 'rare' | 'epic' | 'legendary'
+export type StoreId = 'barber' | 'threads' | 'bling' | 'studio'
+
+export interface Item {
+  id: string
+  slot: Slot
+  name: string
+  price: number
+  rarity: Rarity
+  minLevel?: number
+  minMissions?: number
+  minDuo?: number
+  /** primary / secondary colour used by the renderer */
+  c?: string
+  c2?: string
+}
+
+export const SLOT_LABEL: Record<Slot, string> = {
+  skin: 'Hautton',
+  eyes: 'Augen',
+  hair: 'Frisur',
+  hairColor: 'Haarfarbe',
+  beard: 'Bart',
+  top: 'Outfit',
+  head: 'Kopf',
+  face: 'Brille',
+  neck: 'Hals',
+  scene: 'Kulisse',
+}
+
+export const STORES: { id: StoreId; name: string; tagline: string; slots: Slot[]; color: string; icon: string }[] = [
+  { id: 'barber', name: 'Fade Street Barber', tagline: 'Frisuren, Farben, Bärte', slots: ['hair', 'hairColor', 'beard'], color: '#F498C3', icon: 'scissors' },
+  { id: 'threads', name: 'Vice Threads', tagline: 'Jacken, Hemden, Statement-Pieces', slots: ['top'], color: '#A18AFF', icon: 'shirt' },
+  { id: 'bling', name: 'Bling & Shades', tagline: 'Caps, Brillen, Ketten', slots: ['head', 'face', 'neck'], color: '#F2CE83', icon: 'gem' },
+  { id: 'studio', name: 'Sunset Studio', tagline: 'Blick & Kulisse für dein Porträt', slots: ['eyes', 'scene'], color: '#FFAD76', icon: 'camera' },
+]
+
+export const RARITY: Record<Rarity, { label: string; color: string }> = {
+  basic: { label: 'Basic', color: '#A7A1B5' },
+  common: { label: 'Common', color: '#80D5AF' },
+  rare: { label: 'Rare', color: '#A18AFF' },
+  epic: { label: 'Epic', color: '#F498C3' },
+  legendary: { label: 'Legendary', color: '#F2CE83' },
+}
+
+const free = (slot: Slot, id: string, name: string, c?: string, c2?: string): Item => ({ id, slot, name, price: 0, rarity: 'basic', c, c2 })
+
+export const ITEMS: Item[] = [
+  // ---- skin (all free)
+  free('skin', 'skin-1', 'Hell', '#F7D9C4'),
+  free('skin', 'skin-2', 'Rosé', '#EBC1A0'),
+  free('skin', 'skin-3', 'Gold', '#D49E79'),
+  free('skin', 'skin-4', 'Bronze', '#B67C55'),
+  free('skin', 'skin-5', 'Kakao', '#8D5A3B'),
+  free('skin', 'skin-6', 'Espresso', '#5E3B27'),
+  free('skin', 'skin-7', 'Pfirsich', '#F3C9A8'),
+  free('skin', 'skin-8', 'Mokka', '#704532'),
+
+  // ---- eyes
+  free('eyes', 'eyes-classic', 'Klassisch'),
+  free('eyes', 'eyes-happy', 'Gute Laune'),
+  free('eyes', 'eyes-chill', 'Chillig'),
+  free('eyes', 'eyes-focus', 'Fokus'),
+  { id: 'eyes-star', slot: 'eyes', name: 'Sternenblick', price: 300, rarity: 'rare', minLevel: 5, c: '#F2CE83' },
+  { id: 'eyes-neon', slot: 'eyes', name: 'Neon-Blick', price: 700, rarity: 'epic', minLevel: 12, c: '#F498C3' },
+
+  // ---- hair styles
+  free('hair', 'hair-buzz', 'Buzz'),
+  free('hair', 'hair-side', 'Seitenscheitel'),
+  free('hair', 'hair-curls', 'Locken'),
+  free('hair', 'hair-long', 'Lang'),
+  free('hair', 'hair-bun', 'Dutt'),
+  free('hair', 'hair-mohawk', 'Iro'),
+  free('hair', 'hair-none', 'Glatze'),
+  { id: 'hair-undercut', slot: 'hair', name: 'Undercut', price: 120, rarity: 'common' },
+  { id: 'hair-afro', slot: 'hair', name: 'Afro', price: 150, rarity: 'common' },
+  { id: 'hair-ponytail', slot: 'hair', name: 'Pferdeschwanz', price: 150, rarity: 'common' },
+  { id: 'hair-flattop', slot: 'hair', name: 'Flat Top', price: 260, rarity: 'rare', minLevel: 3 },
+  { id: 'hair-spacebuns', slot: 'hair', name: 'Space Buns', price: 320, rarity: 'rare', minLevel: 5 },
+  { id: 'hair-wolf', slot: 'hair', name: 'Wolf Cut', price: 380, rarity: 'rare', minLevel: 8 },
+  { id: 'hair-pompadour', slot: 'hair', name: 'Pompadour', price: 800, rarity: 'epic', minLevel: 15 },
+
+  // ---- hair colours
+  free('hairColor', 'hc-black', 'Schwarz', '#1B1922'),
+  free('hairColor', 'hc-brown', 'Braun', '#5A3A24'),
+  free('hairColor', 'hc-blonde', 'Blond', '#E3BC77'),
+  free('hairColor', 'hc-pink', 'Vice Pink', '#F498C3'),
+  free('hairColor', 'hc-violet', 'Neon Violet', '#A18AFF'),
+  free('hairColor', 'hc-white', 'Platin', '#E9E6EF'),
+  { id: 'hc-red', slot: 'hairColor', name: 'Feuerrot', price: 90, rarity: 'common', c: '#D9483B' },
+  { id: 'hc-mint', slot: 'hairColor', name: 'Mint', price: 90, rarity: 'common', c: '#80D5AF' },
+  { id: 'hc-cyan', slot: 'hairColor', name: 'Ocean Cyan', price: 220, rarity: 'rare', minLevel: 4, c: '#5FD3E8' },
+  { id: 'hc-gold', slot: 'hairColor', name: 'Blattgold', price: 600, rarity: 'epic', minLevel: 10, c: '#F2CE83', c2: '#C9962F' },
+  { id: 'hc-sunset', slot: 'hairColor', name: 'Sunset Fade', price: 1500, rarity: 'legendary', minLevel: 20, c: '#F498C3', c2: '#FFAD76' },
+
+  // ---- beards
+  free('beard', 'beard-none', 'Ohne'),
+  free('beard', 'beard-stubble', 'Dreitagebart'),
+  { id: 'beard-moustache', slot: 'beard', name: 'Schnurrbart', price: 80, rarity: 'common' },
+  { id: 'beard-goatee', slot: 'beard', name: 'Ziegenbart', price: 100, rarity: 'common' },
+  { id: 'beard-full', slot: 'beard', name: 'Vollbart', price: 240, rarity: 'rare', minLevel: 3 },
+
+  // ---- tops
+  free('top', 'top-jacket', 'Jacke', '#2f2c3d', '#F498C3'),
+  free('top', 'top-hoodie', 'Hoodie', '#A18AFF', '#7d68d9'),
+  free('top', 'top-tank', 'Tank', '#80D5AF'),
+  free('top', 'top-shirt', 'Hemd', '#FFAD76', '#F498C3'),
+  { id: 'top-tee', slot: 'top', name: 'Sunset Tee', price: 100, rarity: 'common', c: '#F3EFEF', c2: '#FFAD76' },
+  { id: 'top-bomber', slot: 'top', name: 'Bomberjacke', price: 180, rarity: 'common', c: '#3E4A3A', c2: '#FFAD76' },
+  { id: 'top-track', slot: 'top', name: 'Trainingsjacke', price: 300, rarity: 'rare', minLevel: 3, c: '#252330', c2: '#80D5AF' },
+  { id: 'top-hawaii', slot: 'top', name: 'Palmenhemd', price: 350, rarity: 'rare', minLevel: 4, c: '#5FD3E8', c2: '#13121A' },
+  { id: 'top-leather', slot: 'top', name: 'Lederjacke', price: 420, rarity: 'rare', minLevel: 6, c: '#1B1922', c2: '#6B6478' },
+  { id: 'top-suit', slot: 'top', name: 'Night Suit', price: 900, rarity: 'epic', minLevel: 12, c: '#2A2540', c2: '#F498C3' },
+  { id: 'top-racer', slot: 'top', name: 'Neon Racer', price: 1100, rarity: 'epic', minLevel: 15, c: '#13121A', c2: '#F498C3' },
+  { id: 'top-gold', slot: 'top', name: 'Goldenes Sakko', price: 2500, rarity: 'legendary', minLevel: 25, c: '#F2CE83', c2: '#C9962F' },
+  { id: 'top-crew', slot: 'top', name: 'Crew-Trikot', price: 0, rarity: 'rare', minDuo: 3, c: '#A18AFF', c2: '#F3EFEF' },
+  { id: 'top-mvp', slot: 'top', name: 'MVP-Trikot', price: 0, rarity: 'epic', minMissions: 25, c: '#F498C3', c2: '#F2CE83' },
+
+  // ---- head
+  free('head', 'head-none', 'Ohne'),
+  free('head', 'head-cap', 'Cap', '#A18AFF', '#7d68d9'),
+  free('head', 'head-phones', 'Kopfhörer', '#F498C3'),
+  { id: 'head-beanie', slot: 'head', name: 'Beanie', price: 90, rarity: 'common', c: '#FFAD76' },
+  { id: 'head-bandana', slot: 'head', name: 'Bandana', price: 110, rarity: 'common', c: '#D9483B' },
+  { id: 'head-bucket', slot: 'head', name: 'Bucket Hat', price: 260, rarity: 'rare', minLevel: 4, c: '#80D5AF' },
+  { id: 'head-visor', slot: 'head', name: 'Neon-Visor', price: 750, rarity: 'epic', minLevel: 10, c: '#F498C3' },
+  { id: 'head-crown', slot: 'head', name: 'Krone', price: 3000, rarity: 'legendary', minLevel: 30, c: '#F2CE83' },
+
+  // ---- face
+  free('face', 'face-none', 'Ohne'),
+  free('face', 'face-shades', 'Sonnenbrille'),
+  { id: 'face-round', slot: 'face', name: 'Rundbrille', price: 120, rarity: 'common', c: '#F2CE83' },
+  { id: 'face-heart', slot: 'face', name: 'Herzbrille', price: 280, rarity: 'rare', minLevel: 3, c: '#F498C3' },
+  { id: 'face-aviator', slot: 'face', name: 'Aviator', price: 300, rarity: 'rare', minLevel: 5, c: '#F2CE83' },
+  { id: 'face-led', slot: 'face', name: 'LED-Brille', price: 850, rarity: 'epic', minLevel: 14, c: '#5FD3E8' },
+
+  // ---- neck
+  free('neck', 'neck-none', 'Ohne'),
+  free('neck', 'neck-chain', 'Kette', '#F2CE83'),
+  { id: 'neck-scarf', slot: 'neck', name: 'Schal', price: 140, rarity: 'common', c: '#FFAD76' },
+  { id: 'neck-palm', slot: 'neck', name: 'Palmen-Anhänger', price: 260, rarity: 'rare', minLevel: 4, c: '#F2CE83' },
+  { id: 'neck-gold', slot: 'neck', name: 'Dicke Goldkette', price: 1000, rarity: 'epic', minLevel: 12, c: '#F2CE83' },
+
+  // ---- scenes
+  free('scene', 'scene-dusk', 'Dämmerung', '#F498C3', '#A18AFF'),
+  free('scene', 'scene-peach', 'Pfirsich', '#FFAD76', '#F498C3'),
+  free('scene', 'scene-violet', 'Violett', '#A18AFF', '#2b2547'),
+  free('scene', 'scene-mint', 'Mint', '#80D5AF', '#A18AFF'),
+  free('scene', 'scene-gold', 'Goldstunde', '#F2CE83', '#FFAD76'),
+  free('scene', 'scene-night', 'Nacht', '#3a3650', '#252330'),
+  { id: 'scene-palms', slot: 'scene', name: 'Palmen-Sunset', price: 350, rarity: 'rare', minLevel: 3, c: '#FFAD76', c2: '#F498C3' },
+  { id: 'scene-skyline', slot: 'scene', name: 'Skyline', price: 400, rarity: 'rare', minLevel: 6, c: '#2b2547', c2: '#F498C3' },
+  { id: 'scene-grid', slot: 'scene', name: 'Neon-Grid', price: 900, rarity: 'epic', minLevel: 10, c: '#13121A', c2: '#A18AFF' },
+  { id: 'scene-duo', slot: 'scene', name: 'Duo-Sunset', price: 0, rarity: 'epic', minDuo: 5, c: '#F2CE83', c2: '#F498C3' },
+  { id: 'scene-legend', slot: 'scene', name: 'Hall of Fame', price: 2000, rarity: 'legendary', minLevel: 30, c: '#F2CE83', c2: '#13121A' },
+]
+
+export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i])) as Record<string, Item>
+export const itemsFor = (slot: Slot) => ITEMS.filter((i) => i.slot === slot)
+
+export const DEFAULT_AVATAR: AvatarConfig = {
+  skin: 'skin-3',
+  eyes: 'eyes-classic',
+  hair: 'hair-side',
+  hairColor: 'hc-black',
+  beard: 'beard-none',
+  top: 'top-jacket',
+  head: 'head-none',
+  face: 'face-none',
+  neck: 'neck-none',
+  scene: 'scene-dusk',
+}
+
+/** Is it a starter item everybody may wear without buying? */
+export const isFree = (i: Item) => i.price === 0 && !i.minLevel && !i.minMissions && !i.minDuo
+
+export interface UnlockProgress {
+  level: number
+  missions: number
+  duo: number
+}
+
+/** null when unlocked, otherwise the first unmet requirement */
+export function lockReason(i: Item, p: UnlockProgress): { text: string; have: number; need: number } | null {
+  if (i.minLevel && p.level < i.minLevel) return { text: `Ab Level ${i.minLevel}`, have: p.level, need: i.minLevel }
+  if (i.minMissions && p.missions < i.minMissions) return { text: `${i.minMissions} abgeschlossene Missionen`, have: p.missions, need: i.minMissions }
+  if (i.minDuo && p.duo < i.minDuo) return { text: `Duo-Level ${i.minDuo}`, have: p.duo, need: i.minDuo }
+  return null
+}
+
+/** wearable without buying: free starters, owned items, and unlocked reward items (price 0) */
+export function canWear(i: Item, owned: ReadonlySet<string>, p: UnlockProgress) {
+  return owned.has(i.id) || (i.price === 0 && !lockReason(i, p))
+}
+
+// ---- legacy (numeric) avatars from before the wardrobe ----
+const LEGACY = {
+  hair: ['hair-buzz', 'hair-side', 'hair-curls', 'hair-long', 'hair-bun', 'hair-mohawk', 'hair-none'],
+  hairColor: ['hc-black', 'hc-brown', 'hc-blonde', 'hc-pink', 'hc-violet', 'hc-white'],
+  top: ['top-jacket', 'top-hoodie', 'top-tank', 'top-shirt'],
+  scene: ['scene-dusk', 'scene-peach', 'scene-violet', 'scene-mint', 'scene-gold', 'scene-night'],
+}
+
+/** Accepts anything stored (legacy numbers, partial or unknown ids) and returns a complete, valid config. */
+export function normalizeAvatar(raw: unknown): AvatarConfig {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const out = { ...DEFAULT_AVATAR }
+  const pick = (list: string[], v: unknown) => (typeof v === 'number' ? list[((v % list.length) + list.length) % list.length] : undefined)
+  if (typeof r.skin === 'number') out.skin = `skin-${(r.skin % 6) + 1}`
+  out.hair = pick(LEGACY.hair, r.hair) ?? out.hair
+  out.hairColor = pick(LEGACY.hairColor, r.hairColor) ?? out.hairColor
+  out.top = pick(LEGACY.top, r.outfit) ?? out.top
+  out.scene = pick(LEGACY.scene, r.bg) ?? out.scene
+  if (typeof r.accessory === 'number') {
+    if (r.accessory === 1) out.face = 'face-shades'
+    if (r.accessory === 2) out.head = 'head-cap'
+    if (r.accessory === 3) out.head = 'head-phones'
+    if (r.accessory === 4) out.neck = 'neck-chain'
+  }
+  for (const s of SLOTS) {
+    const v = r[s]
+    if (typeof v === 'string' && ITEM[v]?.slot === s) out[s] = v
+  }
+  return out
+}
+
+export function randomAvatar(): AvatarConfig {
+  const out = { ...DEFAULT_AVATAR }
+  for (const s of SLOTS) {
+    const options = itemsFor(s).filter(isFree)
+    out[s] = options[Math.floor(Math.random() * options.length)].id
+  }
+  // keep extras occasional
+  if (Math.random() < 0.6) out.head = 'head-none'
+  if (Math.random() < 0.6) out.face = 'face-none'
+  if (Math.random() < 0.7) out.neck = 'neck-none'
+  if (Math.random() < 0.6) out.beard = 'beard-none'
+  return out
+}
+
+export const storeFor = (slot: Slot): StoreId => STORES.find((s) => s.slots.includes(slot))!.id
+/** route to an item in its shop */
+export const shopLink = (i: Item) => `shop/${storeFor(i.slot)}?item=${i.id}`

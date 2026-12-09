@@ -1,4 +1,5 @@
 import type { Difficulty, SkillKey } from '../game/config'
+import type { AvatarConfig } from '../game/wardrobe'
 
 export type MissionType =
   | 'story'
@@ -29,14 +30,7 @@ export type MissionStatus =
 export type ConnectionType = 'partner' | 'friend' | 'family' | 'crew'
 export type ConnectionStatus = 'pending' | 'accepted' | 'blocked'
 
-export interface AvatarConfig {
-  skin: number
-  hair: number
-  hairColor: number
-  outfit: number
-  accessory: number
-  bg: number
-}
+export type { AvatarConfig }
 
 export interface Profile {
   id: string
@@ -254,6 +248,8 @@ export interface Snapshot {
   settings: UserSettings
   /** XP earned today from self-created content (for cap display) */
   selfXpToday: number
+  /** wardrobe items the player bought */
+  ownedItems: string[]
 }
 
 export interface RewardResult {

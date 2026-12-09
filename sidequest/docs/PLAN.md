@@ -75,7 +75,14 @@ sie ändern sich ausschließlich über `book_rewards()` / `grant_mission_rewards
 OSM-Karte mit Markern/Suche/Standort/GPS-Check-in/Orten/Safehouses, Missionen erstellen/senden/annehmen/verschieben/abstimmen/abschließen/bestätigen,
 Daily Quests & Ziele, XP/Credits/Bond/Level/Skills, Realtime-Chat mit „Als Mission senden“, Mission-Complete-Sequenz, Benachrichtigungen mit Ruhezeiten, PWA.
 
-**Phase 2 (nicht gebaut, bewusst ohne Platzhalter):** Credits-Shop & Belohnungen einlösen, Achievements/Titel-Sammlung, Missionsketten/Storylines,
+**Phase 1.5 (umgesetzt): Charakter & Shopping.** Charakter-Editor mit 10 Slots (Haut, Augen, Frisur, Haarfarbe, Bart,
+Outfit, Kopf, Brille, Hals, Kulisse) und vier Läden (Fade Street Barber, Vice Threads, Bling & Shades, Sunset Studio).
+Katalog in `src/game/wardrobe.ts`, gespiegelt in `shop_items` (Parität per Unit-Test geprüft). Kauf nur über die RPC `buy_item`
+(atomar: Credits sperren, abbuchen, Ledger-Eintrag, `player_items`); ein Trigger auf `profiles.avatar` lässt nur Gratis-,
+gekaufte oder freigeschaltete Teile zu. Seltene Teile sind an Level, abgeschlossene Missionen oder Duo-Level gebunden;
+Belohnungsteile (Crew-Jacke, MVP-Jersey, Duo-Kulisse) sind nicht käuflich, nur verdienbar.
+
+**Phase 2 (nicht gebaut, bewusst ohne Platzhalter):** reale Belohnungen mit Credits einlösen, Achievements/Titel-Sammlung, Missionsketten/Storylines,
 Push-Benachrichtigungen (Web Push via Edge Function), Crew-Gruppen mit gemeinsamen Zielen, Kalender-Integration.
 
 **Phase 3:** Events/Saisons, Random Events nach Ort/Zeit, Health-Integrationen über native Wrapper, Moderation & Reporting, Analytics ohne Tracking-Profile.

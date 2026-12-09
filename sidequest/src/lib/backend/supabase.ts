@@ -3,6 +3,7 @@
  * Every game mechanic runs server-side through RPC functions; the client only
  * reads what Row Level Security allows and never writes progress values.
  */
+import { normalizeAvatar } from '../../game/wardrobe'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { DEFAULT_CONFIG, SKILLS, type GameConfig, type SkillKey } from '../../game/config'
 import { localDate } from '../../game/rules'
@@ -109,7 +110,7 @@ export class SupabaseBackend implements Backend {
     const me = this.requireUid()
     await this.call('touch_world')
     const since = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 10)
-    const [cfg, profiles, settings, conns, missions, completions, members, messages, quests, qc, goals, locs, notes, xpTx, crTx, bondTx, skills] =
+    const [cfg, profiles, settings, conns, missions, completions, members, messages, quests, qc, goals, locs, notes, xpTx, crTx, bondTx, skills, wardrobe] =
       await Promise.all([
         this.sb.from('game_config').select('value').eq('key', 'balance').maybeSingle(),
         this.sb.from('profiles').select('*'),
@@ -128,6 +129,7 @@ export class SupabaseBackend implements Backend {
         this.sb.from('credit_transactions').select('*').order('created_at', { ascending: false }).limit(150),
         this.sb.from('bond_transactions').select('*').order('created_at', { ascending: false }).limit(100),
         this.sb.from('player_skills').select('*').eq('user_id', me),
+        this.sb.from('player_items').select('item_id').eq('user_id', me),
       ])
     if (cfg.data?.value) this.config = { ...DEFAULT_CONFIG, ...(cfg.data.value as GameConfig) }
 
@@ -147,7 +149,7 @@ export class SupabaseBackend implements Backend {
       profileMap[p.id] = {
         id: p.id,
         playerName: p.player_name,
-        avatar: p.avatar,
+        avatar: normalizeAvatar(p.avatar),
         avatarUrl: p.avatar_path ? avatarUrls[p.avatar_path] ?? null : null,
         interests: p.interests ?? [],
         goalsNote: p.goals_note ?? '',
@@ -317,6 +319,7 @@ export class SupabaseBackend implements Backend {
       skills: skillMap,
       settings: userSettings,
       selfXpToday,
+      ownedItems: (this.must(wardrobe) as Row[]).map((r) => r.item_id as string),
     }
   }
 
@@ -329,6 +332,10 @@ export class SupabaseBackend implements Backend {
     if (patch.goalsNote !== undefined) row.goals_note = patch.goalsNote
     if (patch.onboarded !== undefined) row.onboarded = patch.onboarded
     this.must(await this.sb.from('profiles').update(row).eq('id', this.requireUid()))
+  }
+  async buyItem(itemId: string) {
+    const r = (await this.call('buy_item', { p_item: itemId })) as { credits: number }
+    return { credits: Number(r.credits) }
   }
   async uploadAvatar(file: Blob) {
     const me = this.requireUid()

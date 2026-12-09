@@ -14,6 +14,7 @@ import { MissionDetail } from './screens/MissionDetail'
 import { BottomNav, OfflineBanner, Toasts, type Tab } from './components/Chrome'
 import { MissionCompleteLayer } from './components/MissionComplete'
 
+const Shop = lazy(() => import('./screens/Shop').then((m) => ({ default: m.Shop })))
 const MissionEditor = lazy(() => import('./screens/MissionEditor').then((m) => ({ default: m.MissionEditor })))
 const TABS: Tab[] = ['world', 'quests', 'phone', 'crew', 'player']
 
@@ -59,7 +60,7 @@ function Shell() {
   const route = useRoute()
   const [head, id] = route.path
   const tab: Tab = (TABS as string[]).includes(head) ? (head as Tab) : 'world'
-  const overlay = head === 'mission' || head === 'new' || head === 'chat' || head === 'settings' ? head : null
+  const overlay = head === 'mission' || head === 'new' || head === 'chat' || head === 'settings' || head === 'shop' ? head : null
 
   // normalise unknown routes
   useEffect(() => {
@@ -99,6 +100,11 @@ function Shell() {
             {overlay === 'mission' && id && <MissionDetail id={id} />}
             {overlay === 'chat' && id && <Chat id={id} />}
             {overlay === 'settings' && <Settings />}
+            {overlay === 'shop' && (
+              <Suspense fallback={<Loading text="Lade Shop …" />}>
+                <Shop store={id} item={route.query.get('item')} />
+              </Suspense>
+            )}
             {overlay === 'new' && (
               <Suspense fallback={<Loading text="Lade Editor …" />}>
                 <MissionEditor />

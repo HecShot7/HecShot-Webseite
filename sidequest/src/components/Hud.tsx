@@ -28,10 +28,10 @@ export function Hud() {
           </div>
         </div>
       </button>
-      <div className="glass flex items-center gap-1.5 rounded-full px-3 py-2 font-cond text-base font-bold text-sunset" aria-label={`${s.me.credits} Credits`}>
+      <button onClick={() => navigate('shop')} className="glass flex items-center gap-1.5 rounded-full px-3 py-2 font-cond text-base font-bold text-sunset" aria-label={`${s.me.credits} Credits – zum Shop`}>
         <Icon name="coin" size={16} strokeWidth={2.2} />
         {num(s.me.credits)}
-      </div>
+      </button>
       <button onClick={() => navigate('phone?tab=inbox')} className="glass relative grid h-10 w-10 place-items-center rounded-full" aria-label={`Benachrichtigungen, ${unread} neu`}>
         <Icon name="bell" size={19} />
         {unread > 0 && <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-pink px-1 text-[10px] font-bold text-midnight">{unread > 9 ? '9+' : unread}</span>}

@@ -40,6 +40,7 @@ import type {
 } from '../types'
 import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type SubmitResult } from './types'
 import { compressImage } from '../image'
+import { canWear, DEFAULT_AVATAR, ITEM, normalizeAvatar, SLOTS, type AvatarConfig, type UnlockProgress, lockReason } from '../../game/wardrobe'
 
 const DB_KEY = 'sq-demo-db-v1'
 const PLAYER_KEY = 'sq-demo-player'
@@ -71,6 +72,8 @@ interface DB {
   locations: SavedLocation[]
   notifications: NotificationRow[]
   tx: TxRow[]
+  /** wardrobe items bought, per player */
+  items: Record<string, string[]>
 }
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -105,6 +108,7 @@ function emptyDb(): DB {
     locations: [],
     notifications: [],
     tx: [],
+    items: {},
   }
 }
 
@@ -112,7 +116,7 @@ function newProfile(id: string, name: string, code: string, extra: Partial<Profi
   return {
     id,
     playerName: name,
-    avatar: { skin: 2, hair: 1, hairColor: 0, outfit: 0, accessory: 0, bg: 0 },
+    avatar: { ...DEFAULT_AVATAR },
     avatarUrl: null,
     interests: [],
     goalsNote: '',
@@ -156,7 +160,10 @@ export class DemoBackend implements Backend {
     const raw = localStorage.getItem(DB_KEY)
     if (!raw) return emptyDb()
     try {
-      return { ...emptyDb(), ...(JSON.parse(raw) as DB) }
+      const db = { ...emptyDb(), ...(JSON.parse(raw) as DB) }
+      // saves from before the wardrobe stored numeric avatars
+      for (const p of Object.values(db.profiles)) p.avatar = normalizeAvatar(p.avatar)
+      return db
     } catch {
       return emptyDb()
     }
@@ -207,7 +214,7 @@ export class DemoBackend implements Backend {
     }
     if (!db.profiles[DEMO_BOT_ID]) {
       db.profiles[DEMO_BOT_ID] = newProfile(DEMO_BOT_ID, 'Nova', DEMO_BOT_CODE, {
-        avatar: { skin: 1, hair: 4, hairColor: 3, outfit: 2, accessory: 1, bg: 2 },
+        avatar: { ...DEFAULT_AVATAR, skin: 'skin-2', hair: 'hair-spacebuns', hairColor: 'hc-pink', top: 'top-hawaii', face: 'face-heart', scene: 'scene-palms', eyes: 'eyes-happy' },
         onboarded: true,
         interests: ['adventure', 'relationship', 'creativity'],
         isDemoBot: true,
@@ -217,6 +224,7 @@ export class DemoBackend implements Backend {
       })
       db.settings[DEMO_BOT_ID] = defaultSettings()
       db.skills[DEMO_BOT_ID] = { exploration: 520, social: 610, creativity: 380, fitness: 340 }
+      db.items[DEMO_BOT_ID] = ['hair-spacebuns', 'top-hawaii', 'face-heart', 'scene-palms']
     }
     if (!sessionStorage.getItem(PLAYER_KEY)) sessionStorage.setItem(PLAYER_KEY, mainId)
     this.write(db)
@@ -350,6 +358,7 @@ export class DemoBackend implements Backend {
       skills,
       settings,
       selfXpToday: this.selfXpToday(db, me, today),
+      ownedItems: db.items[me] ?? [],
     }
   }
 
@@ -557,7 +566,57 @@ export class DemoBackend implements Backend {
       throw new GameError('Spielername: 2–24 Zeichen')
     }
     this.tx((db, me) => {
-      Object.assign(db.profiles[me], { ...patch, playerName: patch.playerName?.trim() ?? db.profiles[me].playerName })
+      const avatar = patch.avatar ? this.checkAvatar(db, me, patch.avatar) : db.profiles[me].avatar
+      Object.assign(db.profiles[me], { ...patch, avatar, playerName: patch.playerName?.trim() ?? db.profiles[me].playerName })
+    })
+  }
+
+  // ------------------------------------------------------------------ wardrobe & shop (mirrors 20261210000000_wardrobe.sql)
+  private unlockProgress(db: DB, user: string): UnlockProgress {
+    const p = db.profiles[user]
+    const duo = Math.max(
+      0,
+      ...db.connections
+        .filter((c) => c.status === 'accepted' && (c.requesterId === user || c.addresseeId === user))
+        .map((c) => duoProgress(c.bondPoints, this.config).level),
+    )
+    return { level: levelForXp(p.xpTotal, this.config), missions: p.missionsCompleted, duo }
+  }
+  private checkAvatar(db: DB, user: string, next: AvatarConfig): AvatarConfig {
+    const before = db.profiles[user].avatar
+    const owned = new Set(db.items[user] ?? [])
+    const progress = this.unlockProgress(db, user)
+    const out = { ...before }
+    for (const slot of SLOTS) {
+      const id = next[slot]
+      const item = ITEM[id]
+      if (!item || item.slot !== slot) throw new GameError(`Unbekanntes Item: ${id}`)
+      if (before[slot] !== id && !canWear(item, owned, progress)) throw new GameError(`„${item.name}“ gehört dir noch nicht`)
+      out[slot] = id
+    }
+    return out
+  }
+  async buyItem(itemId: string) {
+    return this.tx((db, me) => {
+      const item = ITEM[itemId]
+      if (!item) throw new GameError('Item nicht gefunden')
+      if (item.price === 0) throw new GameError('Dieses Item kann man nicht kaufen')
+      const owned = (db.items[me] ??= [])
+      if (owned.includes(item.id)) throw new GameError('Gehört dir schon')
+      if (lockReason(item, this.unlockProgress(db, me))) throw new GameError('Noch gesperrt')
+      const p = db.profiles[me]
+      if (p.credits < item.price) throw new GameError('Nicht genug Credits')
+      p.credits -= item.price
+      owned.push(item.id)
+      db.tx.push({ id: uid(), userId: me, currency: 'credits', amount: -item.price, reason: `Shop: ${item.name}`, createdAt: now(), sourceId: uid(), sourceType: 'shop' })
+      return { credits: p.credits }
+    })
+  }
+  /** demo only, clearly labelled in the UI: pocket money to try the shop */
+  async grantDemoCredits(amount: number) {
+    this.tx((db, me) => {
+      db.profiles[me].credits += amount
+      db.tx.push({ id: uid(), userId: me, currency: 'credits', amount, reason: 'Demo-Startguthaben', createdAt: now(), sourceId: uid(), sourceType: 'demo' })
     })
   }
   async uploadAvatar(file: Blob) {

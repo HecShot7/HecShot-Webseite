@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { myAssignment, useGame, useSnap } from '../lib/store'
+import { myAssignment, unlockProgressOf, useGame, useSnap } from '../lib/store'
 import { CharacterCreator, randomAvatar } from '../components/CharacterCreator'
 import { Icon } from '../components/Icon'
 import { MissionGlyph, Rewards } from '../components/ui'
@@ -141,6 +141,8 @@ export function Onboarding() {
                   <CharacterCreator
                     value={avatar}
                     onChange={setAvatar}
+                    owned={new Set(s.ownedItems)}
+                    progress={unlockProgressOf(s)}
                     photoUrl={s.me.avatarUrl}
                     onPhoto={(f) => act((b) => b.uploadAvatar(f))}
                     onRemovePhoto={() => act((b) => b.removeAvatar())}

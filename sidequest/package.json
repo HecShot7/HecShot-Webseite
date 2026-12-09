@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:db": "bash scripts/test-db.sh",
     "test:e2e": "node scripts/e2e-demo.mjs",
+    "test:e2e:shop": "node scripts/e2e-shop.mjs",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {

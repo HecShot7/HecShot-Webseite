@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { useGame, useSnap } from '../lib/store'
+import { unlockProgressOf, useGame, useSnap } from '../lib/store'
 import { navigate } from '../lib/router'
 import { Avatar } from '../components/Avatar'
 import { Icon } from '../components/Icon'
@@ -10,6 +10,7 @@ import { INTERESTS, SKILLS, SKILL_LABEL } from '../game/config'
 import { levelProgress, nextRank, rankForLevel, skillProgress, duoProgress } from '../game/rules'
 import { num, timeAgo } from '../lib/format'
 import type { AvatarConfig } from '../lib/types'
+import { shopLink } from '../game/wardrobe'
 
 const SKILL_COLOR: Record<string, string> = {
   fitness: '#FFAD76',
@@ -57,9 +58,14 @@ export function Player() {
           </motion.div>
           <h1 className="display mt-7 text-5xl">{s.me.playerName}</h1>
           <div className="label mt-1 !text-gold">{rank}</div>
-          <button className="chip mt-3" onClick={() => setEdit(true)}>
-            <Icon name="edit" size={13} /> Charakter bearbeiten
-          </button>
+          <div className="mt-4 flex gap-2">
+            <button className="chip" onClick={() => setEdit(true)}>
+              <Icon name="edit" size={13} /> Charakter
+            </button>
+            <button className="chip !border-gold/40 !text-gold" onClick={() => navigate('shop')}>
+              <Icon name="bag" size={13} /> Shopping · {num(s.me.credits)} Credits
+            </button>
+          </div>
         </div>
         <div className="relative mt-6">
           <div className="flex justify-between font-cond text-sm font-semibold">
@@ -166,16 +172,32 @@ function Stat({ icon, color, n, l }: { icon: string; color: string; n: string; l
 
 export function ProfileEditor({ open, onClose }: { open: boolean; onClose(): void }) {
   const s = useSnap()
-  const { act } = useGame()
+  const { act, backend } = useGame()
   const [name, setName] = useState(s.me.playerName)
   const [avatar, setAvatar] = useState<AvatarConfig>(s.me.avatar)
   const [interests, setInterests] = useState<string[]>(s.me.interests)
   const [goals, setGoals] = useState(s.me.goalsNote)
+  // fresh copy each time the sheet opens (e.g. after a trip to the shop)
+  useEffect(() => {
+    if (!open) return
+    setName(s.me.playerName)
+    setAvatar(s.me.avatar)
+    setInterests(s.me.interests)
+    setGoals(s.me.goalsNote)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+  const owned = useMemo(() => new Set(s.ownedItems), [s.ownedItems])
   return (
     <Sheet open={open} onClose={onClose} title="Charakter" tall>
       <CharacterCreator
         value={avatar}
         onChange={setAvatar}
+        owned={owned}
+        progress={unlockProgressOf(s, backend?.config)}
+        onShop={(item) => {
+          onClose()
+          navigate(shopLink(item))
+        }}
         photoUrl={s.me.avatarUrl}
         onPhoto={(f) => act((b) => b.uploadAvatar(f), { success: 'Profilbild aktualisiert' })}
         onRemovePhoto={() => act((b) => b.removeAvatar())}

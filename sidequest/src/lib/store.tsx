@@ -6,6 +6,9 @@ import type { GameNotification, Mission, Assignment, RewardResult, Snapshot, Not
 import { configureFeedback, sfx } from './sfx'
 import { inQuietHours } from './format'
 import { navigate } from './router'
+import { duoProgress, levelForXp } from '../game/rules'
+import type { GameConfig } from '../game/config'
+import type { UnlockProgress } from '../game/wardrobe'
 
 export type Mode = 'demo' | 'supabase'
 type Phase = 'boot' | 'auth' | 'loading' | 'ready'
@@ -330,4 +333,10 @@ export function pendingConfirmations(s: Snapshot) {
 
 export function friendsOf(s: Snapshot) {
   return s.connections.filter((c) => c.status === 'accepted').map((c) => ({ connection: c, profile: s.profiles[c.otherId] })).filter((x) => x.profile)
+}
+
+/** what the wardrobe unlocks depend on: player level, completed missions, best duo level */
+export function unlockProgressOf(s: Snapshot, cfg?: GameConfig): UnlockProgress {
+  const duo = Math.max(0, ...s.connections.filter((c) => c.status === 'accepted').map((c) => duoProgress(c.bondPoints, cfg).level))
+  return { level: levelForXp(s.me.xpTotal, cfg), missions: s.me.missionsCompleted, duo }
 }

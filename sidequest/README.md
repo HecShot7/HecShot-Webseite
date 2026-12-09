@@ -32,6 +32,7 @@ npm test               # rules (vitest)
 npm run test:db        # full gameplay loop and security tests against a real Postgres (needs a local postgres binary)
 npm run build && npx vite preview --port 4173 &
 npm run test:e2e       # two-tab demo loop with Playwright; screenshots go to test-results/
+npm run test:e2e:shop  # shop: demo credits → buy → auto-equip → level lock
 ```
 
 ## Structure

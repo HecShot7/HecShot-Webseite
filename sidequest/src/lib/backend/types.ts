@@ -45,6 +45,8 @@ export interface Backend {
   subscribe(onChange: () => void): () => void
 
   updateProfile(patch: ProfilePatch): Promise<void>
+  /** buys a wardrobe item with Credits (server checks price, unlocks and balance); returns the new balance */
+  buyItem(itemId: string): Promise<{ credits: number }>
   uploadAvatar(file: Blob): Promise<void>
   removeAvatar(): Promise<void>
   updateSettings(patch: Partial<UserSettings>): Promise<void>

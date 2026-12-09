@@ -64,6 +64,12 @@
 }
 
 @layer components {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
   .display {
     font-family: var(--font-display);
     text-transform: uppercase;
