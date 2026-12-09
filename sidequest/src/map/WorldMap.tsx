@@ -56,6 +56,22 @@ function markerHtml(p: MapPoint) {
   </div>`
 }
 
+/** Neon street grid used when map tiles can't be loaded (offline, blocked hosts).
+ *  Spacing follows the zoom so it always reads as a city grid; rebuilt on every move. */
+function gridData(b: { west: number; east: number; south: number; north: number }, zoom: number): FeatureCollection {
+  const step = 360 / Math.pow(2, Math.round(zoom)) / 16
+  const features: FeatureCollection['features'] = []
+  const x0 = Math.floor(b.west / step) - 2
+  const x1 = Math.ceil(b.east / step) + 2
+  const y0 = Math.floor(b.south / (step * 0.62)) - 2
+  const y1 = Math.ceil(b.north / (step * 0.62)) + 2
+  for (let i = x0; i <= x1; i++)
+    features.push({ type: 'Feature', properties: { major: i % 4 === 0 }, geometry: { type: 'LineString', coordinates: [[i * step, y0 * step * 0.62], [i * step, y1 * step * 0.62]] } })
+  for (let j = y0; j <= y1; j++)
+    features.push({ type: 'Feature', properties: { major: j % 4 === 0 }, geometry: { type: 'LineString', coordinates: [[x0 * step, j * step * 0.62], [x1 * step, j * step * 0.62]] } })
+  return { type: 'FeatureCollection', features }
+}
+
 function routeData(from: Pos | null, to: { lat: number; lng: number } | null): FeatureCollection {
   if (!from || !to) return { type: 'FeatureCollection', features: [] }
   return {
@@ -115,20 +131,64 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
     }
     map.current = m
     let tileErrors = 0
+    // isStyleLoaded() stays false while a source fails, so track the parsed style ourselves
+    let styleReady = false
+    let gridWanted = false
+    m.on('style.load', () => {
+      styleReady = true
+      if (gridWanted) showGrid()
+    })
+    const gridNow = () => {
+      const b = m.getBounds()
+      return gridData({ west: b.getWest(), east: b.getEast(), south: b.getSouth(), north: b.getNorth() }, m.getZoom())
+    }
+    const showGrid = () => {
+      gridWanted = true
+      if (!styleReady || m.getSource('grid')) return
+      m.addSource('grid', { type: 'geojson', data: gridNow() })
+      const before = m.getLayer('route-glow') ? 'route-glow' : undefined
+      m.addLayer(
+        {
+          id: 'grid',
+          type: 'line',
+          source: 'grid',
+          paint: {
+            'line-color': ['case', ['get', 'major'], '#F498C3', '#A18AFF'],
+            'line-opacity': ['case', ['get', 'major'], 0.34, 0.16],
+            'line-width': ['case', ['get', 'major'], 1.6, 0.8],
+          },
+        },
+        before,
+      )
+    }
+    m.on('moveend', () => {
+      const src = m.getSource('grid') as maplibregl.GeoJSONSource | undefined
+      src?.setData(gridNow())
+    })
     m.on('error', (e) => {
       const msg = String((e as unknown as { error?: { message?: string } }).error?.message ?? '')
       if (/Failed to fetch|NetworkError|AJAXError|load/i.test(msg)) {
-        tileErrors++
-        if (tileErrors > 3) cb.current.onTilesError?.(true)
+        // a failed TileJSON (no tile attached) means the whole basemap is gone; single tiles may just be flaky
+        const sourceLevel = !(e as unknown as { tile?: unknown }).tile
+        tileErrors += sourceLevel ? 4 : 1
+        if (tileErrors > 3) {
+          cb.current.onTilesError?.(true)
+          showGrid()
+        }
       }
     })
     m.on('data', (e) => {
-      if ((e as { dataType?: string }).dataType === 'source' && tileErrors > 0 && m.areTilesLoaded()) {
+      const d = e as { dataType?: string; sourceId?: string; tile?: unknown; sourceDataType?: string }
+      // only real basemap data counts as recovery (not our own grid/route sources)
+      if (d.dataType === 'source' && d.sourceId === 'omt' && (d.tile || d.sourceDataType === 'metadata') && tileErrors > 0) {
         tileErrors = 0
         cb.current.onTilesError?.(false)
+        if (m.getLayer('grid')) m.removeLayer('grid')
+        if (m.getSource('grid')) m.removeSource('grid')
       }
     })
     m.on('load', () => {
+      if (tileErrors > 3) showGrid()
       m.addSource('route', { type: 'geojson', data: routeData(null, null) })
       m.addLayer({ id: 'route-glow', type: 'line', source: 'route', paint: { 'line-color': '#F498C3', 'line-width': 10, 'line-opacity': 0.18, 'line-blur': 6 } })
       m.addLayer({

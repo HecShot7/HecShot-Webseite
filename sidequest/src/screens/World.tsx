@@ -206,7 +206,7 @@ export function World({ visible }: { visible: boolean }) {
       <div className="absolute inset-x-4 bottom-[calc(var(--nav-h)+var(--safe-bottom)+16px)] flex flex-col items-start gap-2">
         {tilesDown && (
           <div className="glass flex items-center gap-2 rounded-full px-3 py-1.5 text-xs text-mute">
-            <Icon name="wifi_off" size={14} /> Kartenkacheln nicht erreichbar – Marker funktionieren weiter
+            <Icon name="wifi_off" size={14} /> Offline-Karte · Missionen laufen weiter
           </div>
         )}
         {!consent ? (

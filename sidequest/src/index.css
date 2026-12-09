@@ -4,7 +4,7 @@
 @import '@fontsource/barlow-condensed/600.css';
 @import '@fontsource/barlow-condensed/700.css';
 @import '@fontsource-variable/inter/index.css';
-@import 'maplibre-gl/dist/maplibre-gl.css';
+@import 'maplibre-gl/dist/maplibre-gl.css' layer(components);
 
 @theme {
   --color-midnight: #13121a;
