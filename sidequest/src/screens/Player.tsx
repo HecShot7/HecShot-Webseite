@@ -131,7 +131,7 @@ export function Player() {
             <div className="flex gap-1">
               {(['all', 'xp', 'credits', 'bond'] as const).map((k) => (
                 <button key={k} className="chip !px-2.5 !py-1 !text-[0.65rem]" aria-pressed={ledger === k} onClick={() => setLedger(k)}>
-                  {k === 'all' ? 'Alle' : k === 'xp' ? 'XP' : k === 'credits' ? 'Credits' : 'Bond'}
+                  {k === 'all' ? 'Alle' : k === 'xp' ? 'XP' : k === 'credits' ? 'Credits' : 'Respekt'}
                 </button>
               ))}
             </div>

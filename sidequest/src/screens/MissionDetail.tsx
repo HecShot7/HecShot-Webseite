@@ -371,7 +371,7 @@ function Participant({ mission, a }: { mission: Mission; a: Assignment }) {
                   if (!r) return
                   sfx.complete()
                   const bond = 'bond' in r ? r.bond : 0
-                  toast({ title: 'Bestätigt', body: bond ? `+${bond} Bond für euer Duo` : 'Belohnung ausgezahlt', tone: 'success' })
+                  toast({ title: 'Bestätigt', body: bond ? `+${bond} Respekt für euer Duo` : 'Belohnung ausgezahlt', tone: 'success' })
                 })
               }
             >

@@ -147,7 +147,7 @@ export function Settings() {
             <p>SIDEQUEST · Your World. Your Story. Your Game.</p>
             <p>Credits sind virtuell, haben keinen Geldwert und begründen keine Verpflichtungen.</p>
             <p>
-              Karte: <span dangerouslySetInnerHTML={{ __html: ATTRIBUTION }} />. Suche: OpenStreetMap Nominatim.
+              Karte: <span dangerouslySetInnerHTML={{ __html: ATTRIBUTION }} />. Suche: OpenStreetMap Nominatim. Hotspots: OpenStreetMap Overpass – nur auf Knopfdruck, gesendet wird nur der Kartenausschnitt.
             </p>
           </div>
         </div>

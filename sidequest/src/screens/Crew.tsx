@@ -214,7 +214,7 @@ function DuoCard({ c, onOpen }: { c: Connection; onOpen(): void }) {
       <div className="relative mt-3 flex items-center gap-3">
         <Bar value={dp.into / dp.need} color="var(--color-pink)" className="flex-1" />
         <span className="font-cond text-xs font-bold text-mute">
-          {dp.into}/{dp.need} Bond
+          {dp.into}/{dp.need} Respekt
         </span>
       </div>
       <div className="relative mt-3 flex gap-2">
@@ -222,7 +222,7 @@ function DuoCard({ c, onOpen }: { c: Connection; onOpen(): void }) {
           <Icon name="quests" size={12} /> {c.sharedMissions} gemeinsam
         </span>
         <span className="chip !text-[0.7rem]">
-          <Icon name="bond" size={12} /> {c.bondPoints} Bond
+          <Icon name="bond" size={12} /> {c.bondPoints} Respekt
         </span>
       </div>
     </motion.button>
@@ -263,11 +263,11 @@ function DuoSheet({ c, onClose }: { c: Connection | null; onClose(): void }) {
         </div>
       </div>
       <div className="mt-6 grid grid-cols-3 gap-2 text-center">
-        <Box n={c.bondPoints} l="Bond" />
+        <Box n={c.bondPoints} l="Respekt" />
         <Box n={c.sharedMissions} l="Missionen" />
         <Box n={places.length} l="Orte" />
       </div>
-      <p className="mt-3 text-center text-xs text-mute">Bond zeigt gemeinsam Erlebtes – keine Bewertung eurer Beziehung.</p>
+      <p className="mt-3 text-center text-xs text-mute">Respekt zeigt, was ihr gemeinsam erlebt habt – keine Bewertung eurer Beziehung.</p>
       <div className="mt-5 grid grid-cols-2 gap-2">
         <button
           className="btn btn-ghost"

@@ -33,7 +33,7 @@ Jede Belohnung entsteht in einer Postgres-Funktion, in einer Transaktion, mit Un
 | Bereich | Tabellen |
 |---|---|
 | Spieler | `profiles`, `user_settings`, `player_skills` |
-| Beziehungen | `connections` (eindeutiges Paar, Typ partner/friend/family/crew, Bond, Duo-Level, Block) |
+| Beziehungen | `connections` (eindeutiges Paar, Typ partner/friend/family/crew, Respekt, Duo-Level, Block) |
 | Missionen | `missions`, `mission_objectives`, `mission_assignments` (unique mission+assignee), `mission_completions` (unique assignment) |
 | Routinen | `recurring_quests`, `quest_completions` (unique quest+Tag), `goals` |
 | Ökonomie | `xp_transactions`, `credit_transactions`, `bond_transactions` (unique Quelle) |
@@ -47,16 +47,16 @@ sie ändern sich ausschließlich über `book_rewards()` / `grant_mission_rewards
 ## 3. Spielmechanik
 
 - **Belohnungstabelle** (fix aus der Spezifikation, in `game_config`):
-  Mini 20/10/2 · Easy 50/25/5 · Normal 100/50/10 · Hard 200/100/20 · Epic 400/200/40 · Legendary 750/375/75 (XP/Credits/Bond).
+  Mini 20/10/2 · Easy 50/25/5 · Normal 100/50/10 · Hard 200/100/20 · Epic 400/200/40 · Legendary 750/375/75 (XP/Credits/Respekt).
 - **Exactly-once:** `mission_completions.assignment_id` und `*_transactions.source` sind unique;
   Statuswechsel nur über RPCs mit `for update`-Locks.
 - **Anti-Farming:**
   - Eigene Missionen/Quests: max. 600 XP pro Tag (Credits proportional gekürzt), max. Schwierigkeit „Hard“; Daily Quests max. „Normal“.
   - Missionen von anderen: max. 8 belohnte Missionen pro Auftraggeber und Tag.
-  - Auftraggeber erhält keine XP für Missionen an andere; Bond gibt es nur bei bestätigter Verbindung.
-  - Co-op/Joint: Bond ×1,5.
+  - Auftraggeber erhält keine XP für Missionen an andere; Respekt gibt es nur bei bestätigter Verbindung.
+  - Co-op/Joint: Respekt ×1,5.
 - **Abschlussarten:** Selbstbestätigung, Auftraggeber bestätigt, Foto, Messwert, Checkliste, GPS-Check-in (Radius + Genauigkeitstoleranz ≤ 50 m, serverseitig geprüft), gemeinsamer Abschluss.
-- **Level:** XP-Kurve `100 · L^1,25`, Ränge Rookie → Main Character; Duo-Level aus Bond (`40 · L^1,2`); Skills mit eigener Kurve.
+- **Level:** XP-Kurve `100 · L^1,25`, Ränge Rookie → Main Character; Duo-Level aus Respekt (`40 · L^1,2`); Skills mit eigener Kurve.
 - **Missionsstatus:** draft, available, scheduled, accepted, in_progress, paused, awaiting_confirmation, completed, declined, expired, cancelled.
 
 ## 4. Sicherheit & Datenschutz
@@ -73,7 +73,7 @@ sie ändern sich ausschließlich über `book_rewards()` / `grant_mission_rewards
 
 **Phase 1 (umgesetzt):** Gaming-UI, Auth, Onboarding mit Tutorial-Mission, Charakter, Verbindungen per Code/Link,
 OSM-Karte mit Markern/Suche/Standort/GPS-Check-in/Orten/Safehouses, Missionen erstellen/senden/annehmen/verschieben/abstimmen/abschließen/bestätigen,
-Daily Quests & Ziele, XP/Credits/Bond/Level/Skills, Realtime-Chat mit „Als Mission senden“, Mission-Complete-Sequenz, Benachrichtigungen mit Ruhezeiten, PWA.
+Daily Quests & Ziele, XP/Credits/Respekt/Level/Skills, Realtime-Chat mit „Als Mission senden“, Mission-Complete-Sequenz, Benachrichtigungen mit Ruhezeiten, PWA.
 
 **Phase 1.5 (umgesetzt): Charakter & Shopping.** Charakter-Editor mit 10 Slots (Haut, Augen, Frisur, Haarfarbe, Bart,
 Outfit, Kopf, Brille, Hals, Kulisse) und vier Läden (Fade Street Barber, Vice Threads, Bling & Shades, Sunset Studio).
@@ -81,6 +81,11 @@ Katalog in `src/game/wardrobe.ts`, gespiegelt in `shop_items` (Parität per Unit
 (atomar: Credits sperren, abbuchen, Ledger-Eintrag, `player_items`); ein Trigger auf `profiles.avatar` lässt nur Gratis-,
 gekaufte oder freigeschaltete Teile zu. Seltene Teile sind an Level, abgeschlossene Missionen oder Duo-Level gebunden;
 Belohnungsteile (Crew-Jacke, MVP-Jersey, Duo-Kulisse) sind nicht käuflich, nur verdienbar.
+
+**Phase 1.6 (umgesetzt): Auftragsbrett & Hotspots.** „Bond“ heißt in der Oberfläche jetzt „Respekt“ (intern bleibt `bond_points`).
+Auftragsbrett mit über 130 fertigen Missionen in 10 Kategorien (`src/game/activities.ts`) – selbst starten oder an die Crew schicken,
+Vorschläge für Daily Quests, Hotspots auf der Karte: echte Orte aus OpenStreetMap (Overpass, nur auf Knopfdruck, 1 h Cache) in 13 Kategorien,
+jeweils mit passenden Aufträgen und GPS-Check-in. Vorlagen füllen nur den Editor; Belohnungen rechnet weiterhin der Server.
 
 **Phase 2 (nicht gebaut, bewusst ohne Platzhalter):** reale Belohnungen mit Credits einlösen, Achievements/Titel-Sammlung, Missionsketten/Storylines,
 Push-Benachrichtigungen (Web Push via Edge Function), Crew-Gruppen mit gemeinsamen Zielen, Kalender-Integration.
@@ -93,4 +98,4 @@ Push-Benachrichtigungen (Web Push via Edge Function), Crew-Gruppen mit gemeinsam
 |---|---|---|
 | Datenbank | `npm run test:db` | Echte Postgres-Instanz mit Supabase-Stubs: kompletter Loop, RLS-Angriffe, Doppelbuchung, Caps, GPS, Ablauf, Block, Export, Löschung |
 | Regeln | `npm test` | Belohnungstabelle, Kurven, Ränge, Caps, GPS, Quest-Perioden |
-| End-to-End | `npm run test:e2e` | Zwei Tabs im Demo-Modus: A erstellt → B sieht Mission in Chat & Karte → nimmt an → schließt ab → A bestätigt → einmalige Belohnung → Mission Complete → gemeinsamer Bond |
+| End-to-End | `npm run test:e2e` | Zwei Tabs im Demo-Modus: A erstellt → B sieht Mission in Chat & Karte → nimmt an → schließt ab → A bestätigt → einmalige Belohnung → Mission Complete → gemeinsamer Respekt |

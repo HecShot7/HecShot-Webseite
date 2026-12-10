@@ -12,6 +12,7 @@ import { fromLocalInput } from '../lib/format'
 import { geocode, currentPosition, type GeoResult } from '../lib/geo'
 import { WorldMap } from '../map/WorldMap'
 import { sfx } from '../lib/sfx'
+import { ACTIVITY } from '../game/activities'
 
 const TYPE_ORDER: MissionType[] = ['relationship', 'personal', 'exploration', 'coop', 'story', 'weekly', 'daily', 'secret', 'random']
 
@@ -23,24 +24,43 @@ export function MissionEditor() {
   const me = s.me.id
   const presetTo = query.get('to')
 
-  const [title, setTitle] = useState(query.get('text') ?? '')
-  const [recipients, setRecipients] = useState<string[]>(presetTo ? [presetTo] : friends.length === 1 ? [friends[0].profile.id] : [me])
-  const [difficulty, setDifficulty] = useState<Difficulty>('normal')
-  const [type, setType] = useState<MissionType>(presetTo ? (friends.find((f) => f.profile.id === presetTo)?.connection.type === 'partner' ? 'relationship' : 'coop') : friends.length ? 'relationship' : 'personal')
-  const [advanced, setAdvanced] = useState(!!query.get('lat'))
-  const [description, setDescription] = useState('')
-  const [skills, setSkills] = useState<SkillKey[]>([])
-  const [objectives, setObjectives] = useState<string[]>([])
-  const [methodChoice, setMethod] = useState<CompletionMethod | null>(null)
+  // pre-filled from the mission board (#/new?tpl=…)
+  const tpl = ACTIVITY[query.get('tpl') ?? '']
+  const hasPlace = !!query.get('lat')
+  const forSelf = query.get('self') === '1'
+
+  const [title, setTitle] = useState(tpl?.title ?? query.get('text') ?? '')
+  const [recipients, setRecipients] = useState<string[]>(
+    forSelf ? [me] : presetTo ? [presetTo] : friends.length === 1 ? [friends[0].profile.id] : tpl && friends.length ? [] : [me],
+  )
+  const [difficulty, setDifficulty] = useState<Difficulty>(tpl?.difficulty ?? 'normal')
+  const [type, setType] = useState<MissionType>(
+    tpl
+      ? forSelf && (tpl.type === 'relationship' || tpl.type === 'coop')
+        ? 'personal'
+        : tpl.type
+      : presetTo
+        ? friends.find((f) => f.profile.id === presetTo)?.connection.type === 'partner'
+          ? 'relationship'
+          : 'coop'
+        : friends.length
+          ? 'relationship'
+          : 'personal',
+  )
+  const [advanced, setAdvanced] = useState<boolean>(hasPlace || !!tpl)
+  const [description, setDescription] = useState(tpl?.desc ?? '')
+  const [skills, setSkills] = useState<SkillKey[]>(tpl?.skills ?? [])
+  const [objectives, setObjectives] = useState<string[]>(tpl?.objectives ?? [])
+  const [methodChoice, setMethod] = useState<CompletionMethod | null>(tpl && !(tpl.method === 'gps' && !hasPlace) ? tpl.method : hasPlace && tpl ? 'gps' : null)
   const [place, setPlace] = useState<{ lat: number; lng: number; name: string | null } | null>(
-    query.get('lat') ? { lat: Number(query.get('lat')), lng: Number(query.get('lng')), name: query.get('place') } : null,
+    hasPlace ? { lat: Number(query.get('lat')), lng: Number(query.get('lng')), name: query.get('place') } : null,
   )
   const [radius, setRadius] = useState(100)
-  const [valueTarget, setValueTarget] = useState('')
-  const [valueUnit, setValueUnit] = useState('')
+  const [valueTarget, setValueTarget] = useState(tpl?.value ? String(tpl.value.target) : '')
+  const [valueUnit, setValueUnit] = useState(tpl?.value?.unit ?? '')
   const [startsAt, setStartsAt] = useState('')
   const [deadline, setDeadline] = useState('')
-  const [estMinutes, setEstMinutes] = useState('')
+  const [estMinutes, setEstMinutes] = useState(tpl?.minutes ? String(tpl.minutes) : '')
   const [cost, setCost] = useState('')
   const [budget, setBudget] = useState('')
   const [altPaths, setAltPaths] = useState<string[]>([])
@@ -133,6 +153,11 @@ export function MissionEditor() {
             maxLength={120}
             aria-label="Missionstitel"
           />
+          {!tpl && !title && (
+            <button className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-gold" onClick={() => navigate('board', { replace: true })}>
+              <Icon name="dice" size={15} /> Keine Idee? {'\u2192'} Auftragsbrett
+            </button>
+          )}
 
           {/* recipients */}
           <div className="mt-4">

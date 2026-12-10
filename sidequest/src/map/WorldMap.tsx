@@ -17,7 +17,7 @@ export interface MapPoint {
   color: string
   icon: string
   label: string
-  shape: 'mission' | 'place'
+  shape: 'mission' | 'place' | 'spot'
   emphasis?: 'active' | 'normal' | 'dim'
 }
 
@@ -42,6 +42,11 @@ interface Props {
 
 function markerHtml(p: MapPoint) {
   const dim = p.emphasis === 'dim'
+  if (p.shape === 'spot') {
+    return `<div class="sq-pin" style="opacity:${dim ? 0.55 : 0.95}">
+      <div style="width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:${p.color}26;backdrop-filter:blur(2px);border:1.5px solid ${p.color};box-shadow:0 0 10px ${p.color}55;color:${p.color}">${iconSvg(p.icon, 14, p.color, 2.2)}</div>
+    </div>`
+  }
   if (p.shape === 'place') {
     return `<div class="sq-pin" style="--c:${p.color};opacity:${dim ? 0.6 : 1}">
       <div style="width:30px;height:30px;border-radius:999px;display:grid;place-items:center;background:#13121A;border:2px solid ${p.color};box-shadow:0 0 14px ${p.color}66;color:${p.color}">${iconSvg(p.icon, 15)}</div>

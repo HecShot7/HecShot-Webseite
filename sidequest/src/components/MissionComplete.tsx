@@ -115,7 +115,7 @@ function Overlay({ r, onDone }: { r: RewardResult; onDone(): void }) {
                 +<Counter to={r.credits} delay={0.95} />
               </Reward>
               {r.bond > 0 && (
-                <Reward icon="bond" color="text-pink" label="Bond">
+                <Reward icon="bond" color="text-pink" label="Respekt">
                   +<Counter to={r.bond} delay={1.1} />
                 </Reward>
               )}

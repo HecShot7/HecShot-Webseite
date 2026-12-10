@@ -9,6 +9,7 @@ import { localDate, questState } from '../game/rules'
 import { DIFFICULTIES, DIFFICULTY_LABEL, SKILLS, SKILL_LABEL, type Difficulty, type SkillKey } from '../game/config'
 import type { QuestFrequency, RecurringQuest } from '../lib/types'
 import { sfx } from '../lib/sfx'
+import { QUEST_IDEAS, type QuestIdea } from '../game/activities'
 
 type Tab = 'active' | 'daily' | 'sent' | 'log'
 const OPEN = ['accepted', 'in_progress', 'paused', 'awaiting_confirmation', 'scheduled']
@@ -34,9 +35,14 @@ export function Quests() {
         kicker="Missionen"
         title="Quests"
         right={
-          <button className="btn btn-primary !px-4 !py-3" onClick={() => navigate('new')} aria-label="Neue Mission">
-            <Icon name="plus" size={18} strokeWidth={2.6} /> Neu
-          </button>
+          <div className="flex gap-2">
+            <button className="btn btn-ghost !px-3.5 !py-3" onClick={() => navigate('board')} aria-label="Auftragsbrett">
+              <Icon name="dice" size={18} /> Ideen
+            </button>
+            <button className="btn btn-primary !px-4 !py-3" onClick={() => navigate('new')} aria-label="Neue Mission">
+              <Icon name="plus" size={18} strokeWidth={2.6} /> Neu
+            </button>
+          </div>
         }
       />
       <div className="sticky top-0 z-10 px-4 pb-3">
@@ -77,11 +83,16 @@ export function Quests() {
                   <Empty
                     icon="quests"
                     title="Freeroam"
-                    text="Keine aktiven Missionen. Erstelle dir selbst eine – oder schick deiner Crew eine Herausforderung."
+                    text="Keine aktiven Missionen. Hol dir einen Auftrag vom Brett – oder schick deiner Crew eine Herausforderung."
                     action={
-                      <button className="btn btn-primary" onClick={() => navigate('new')}>
-                        Mission erstellen
-                      </button>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <button className="btn btn-primary" onClick={() => navigate('board')}>
+                          <Icon name="dice" size={18} /> Auftragsbrett
+                        </button>
+                        <button className="btn btn-ghost" onClick={() => navigate('new')}>
+                          Eigene Mission
+                        </button>
+                      </div>
                     }
                   />
                 )
@@ -381,7 +392,6 @@ const FREQS: { value: QuestFrequency; label: string }[] = [
   { value: 'weekly', label: 'Wöchentlich' },
   { value: 'monthly', label: 'Monatlich' },
 ]
-const PRESETS = ['45 Minuten Gym', '10 Minuten Meditation', '20 Seiten lesen', 'Mit dem Hund spazieren', 'Gesund kochen', '1 Stunde Projektzeit']
 
 function QuestEditor({ open, onClose }: { open: boolean; onClose(): void }) {
   const s = useSnap()
@@ -397,6 +407,19 @@ function QuestEditor({ open, onClose }: { open: boolean; onClose(): void }) {
   const [target, setTarget] = useState('1000')
   const [unit, setUnit] = useState('Schritte')
   const maxIdx = DIFFICULTIES.indexOf(backend?.config.caps.maxQuestDifficulty ?? 'normal')
+  const [group, setGroup] = useState(0)
+  const apply = (i: QuestIdea) => {
+    sfx.tap()
+    setTitle(i.title)
+    setDifficulty(DIFFICULTIES.indexOf(i.difficulty) > maxIdx ? DIFFICULTIES[maxIdx] : i.difficulty)
+    setSkills(i.skills)
+    setFreq(i.frequency)
+    setUseValue(!!i.value)
+    if (i.value) {
+      setTarget(String(i.value.target))
+      setUnit(i.value.unit)
+    }
+  }
   return (
     <Sheet open={open} onClose={onClose} title="Daily Quest" tall>
       <form
@@ -426,10 +449,18 @@ function QuestEditor({ open, onClose }: { open: boolean; onClose(): void }) {
       >
         <div>
           <input className="field !text-lg" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="z. B. 20 Seiten lesen" maxLength={120} required aria-label="Titel" />
+          <div className="mt-3 flex gap-3 text-xs font-semibold" role="tablist" aria-label="Vorschläge">
+            {QUEST_IDEAS.map((g, i) => (
+              <button type="button" role="tab" aria-selected={group === i} key={g.group} className={group === i ? 'text-pink' : 'text-mute'} onClick={() => setGroup(i)}>
+                {g.group}
+              </button>
+            ))}
+          </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {PRESETS.map((p) => (
-              <button type="button" key={p} className="chip !text-[0.72rem]" onClick={() => setTitle(p)}>
-                {p}
+            {QUEST_IDEAS[group].items.map((i) => (
+              <button type="button" key={i.title} className="chip !text-[0.72rem]" aria-pressed={title === i.title} onClick={() => apply(i)}>
+                {i.title}
+                {i.value ? ` · ${i.value.target.toLocaleString('de-DE')} ${i.value.unit}` : ''}
               </button>
             ))}
           </div>

@@ -11,6 +11,9 @@ import { distance } from '../lib/format'
 import { navigate } from '../lib/router'
 import type { MissionType, SavedLocationKind } from '../lib/types'
 import { sfx } from '../lib/sfx'
+import { DEMO_SPOTS, fetchSpots, type Spot } from '../lib/spots'
+import { SPOT, activitiesForSpot, type Activity } from '../game/activities'
+import { ActivitySheet } from './Board'
 
 const PLACE_STYLE: Record<SavedLocationKind, { color: string; icon: string; label: string }> = {
   favorite: { color: '#F2CE83', icon: 'star', label: 'Lieblingsort' },
@@ -19,12 +22,12 @@ const PLACE_STYLE: Record<SavedLocationKind, { color: string; icon: string; labe
   waypoint: { color: '#A18AFF', icon: 'flag', label: 'Wegpunkt' },
 }
 const ACTIVE = ['accepted', 'in_progress', 'paused', 'awaiting_confirmation']
-type Filter = 'all' | MissionType | 'places'
+type Filter = 'all' | MissionType | 'places' | 'spots'
 const TRACK_KEY = 'sq-tracked-mission'
 
 export function World({ visible }: { visible: boolean }) {
   const s = useSnap()
-  const { act, toast } = useGame()
+  const { act, toast, backend } = useGame()
   const mapRef = useRef<WorldMapHandle>(null)
   const [consent, setConsent] = useState(hasLocationConsent)
   const { pos, error: geoError } = usePosition(visible && consent)
@@ -36,6 +39,9 @@ export function World({ visible }: { visible: boolean }) {
   const [navFor, setNavFor] = useState<{ lat: number; lng: number } | null>(null)
   const [tilesDown, setTilesDown] = useState(false)
   const [tracked, setTracked] = useState<string | null>(() => localStorage.getItem(TRACK_KEY))
+  const [spots, setSpots] = useState<Spot[]>([])
+  const [spotsLoading, setSpotsLoading] = useState(false)
+  const [spotActivity, setSpotActivity] = useState<{ a: Activity; spot: Spot } | null>(null)
   const centeredOnPlayer = useRef(false)
   const fitted = useRef(false)
 
@@ -52,7 +58,13 @@ export function World({ visible }: { visible: boolean }) {
   )
   const points: MapPoint[] = useMemo(() => {
     const out: MapPoint[] = []
-    if (filter !== 'places') {
+    if (filter === 'all' || filter === 'spots') {
+      for (const sp of spots) {
+        const st = SPOT[sp.cat]
+        out.push({ id: `s:${sp.id}`, lat: sp.lat, lng: sp.lng, color: st.color, icon: st.icon, label: `${st.label}: ${sp.name}`, shape: 'spot' })
+      }
+    }
+    if (filter !== 'places' && filter !== 'spots') {
       for (const m of missionsOnMap) {
         if (filter !== 'all' && m.type !== filter) continue
         const a = myAssignment(m, s.me.id)
@@ -76,7 +88,7 @@ export function World({ visible }: { visible: boolean }) {
       }
     }
     return out
-  }, [missionsOnMap, s.locations, s.me.id, filter])
+  }, [missionsOnMap, s.locations, s.me.id, filter, spots])
 
   const typesPresent = useMemo(() => [...new Set(missionsOnMap.map((m) => m.type))], [missionsOnMap])
 
@@ -132,6 +144,31 @@ export function World({ visible }: { visible: boolean }) {
     else toast({ title: geoError ?? 'Suche GPS-Signal …', tone: geoError ? 'error' : 'info' })
   }
 
+  const loadSpots = async () => {
+    if (spotsLoading) return
+    sfx.tap()
+    const c = mapRef.current?.center() ?? (pos ? { lat: pos.lat, lng: pos.lng } : null)
+    if (!c) return
+    setSpotsLoading(true)
+    try {
+      const found = await fetchSpots(c.lat, c.lng)
+      setSpots(found)
+      setFilter('all')
+      toast({ title: found.length ? `${found.length} Hotspots in der Nähe` : 'Hier gibt es gerade keine Hotspots', body: found.length ? 'Tippe einen an für passende Aufträge.' : 'Verschieb die Karte und versuch es nochmal.', tone: found.length ? 'success' : 'info' })
+    } catch (e) {
+      if (backend?.kind === 'demo') {
+        // demo only: OpenStreetMap unreachable (e.g. sandboxed preview) → well-known real places in Berlin
+        setSpots(DEMO_SPOTS)
+        fitted.current = true
+        mapRef.current?.flyTo(52.512, 13.395, 13.2)
+        toast({ title: 'Demo-Orte in Berlin', body: 'OpenStreetMap ist hier nicht erreichbar – im echten Betrieb siehst du Orte in deiner Nähe.', tone: 'info' })
+      } else toast({ title: e instanceof Error ? e.message : 'Hotspots gerade nicht erreichbar.', tone: 'error' })
+    } finally {
+      setSpotsLoading(false)
+    }
+  }
+
+  const selSpot = selected?.startsWith('s:') ? spots.find((x) => x.id === selected.slice(2)) : null
   const selMission = selected?.startsWith('m:') ? s.missions.find((m) => m.id === selected.slice(2)) : null
   const selPlace = selected?.startsWith('l:') ? s.locations.find((l) => l.id === selected.slice(2)) : null
   const dist = (lat: number, lng: number) => (pos ? distanceM(pos.lat, pos.lng, lat, lng) : null)
@@ -186,14 +223,22 @@ export function World({ visible }: { visible: boolean }) {
               {MISSION_TYPES[t].label}
             </button>
           ))}
+          {spots.length > 0 && (
+            <button className="chip" aria-pressed={filter === 'spots'} onClick={() => setFilter(filter === 'spots' ? 'all' : 'spots')}>
+              <Icon name="sparkle" size={13} /> Hotspots · {spots.length}
+            </button>
+          )}
           <button className="chip" aria-pressed={filter === 'places'} onClick={() => setFilter(filter === 'places' ? 'all' : 'places')}>
-            <Icon name="star" size={13} /> Orte
+            <Icon name="star" size={13} /> Meine Orte
           </button>
         </div>
       </div>
 
       {/* right controls */}
       <div className="absolute right-4 bottom-[calc(var(--nav-h)+var(--safe-bottom)+92px)] flex flex-col gap-3">
+        <button className="glass grid h-12 w-12 place-items-center rounded-2xl" onClick={loadSpots} aria-label="Hotspots in der Nähe laden" title="Hotspots in der Nähe">
+          <Icon name="sparkle" className={spotsLoading ? 'animate-spin text-gold' : spots.length ? 'text-gold' : ''} />
+        </button>
         <button className="glass grid h-12 w-12 place-items-center rounded-2xl" onClick={() => setSearchOpen(true)} aria-label="Ort suchen">
           <Icon name="search" />
         </button>
@@ -286,6 +331,55 @@ export function World({ visible }: { visible: boolean }) {
           </div>
         )}
       </Sheet>
+
+      {/* hotspot sheet */}
+      <Sheet open={!!selSpot} onClose={() => setSelected(null)}>
+        {selSpot && (
+          <div>
+            <div className="label flex items-center gap-1.5" style={{ color: SPOT[selSpot.cat].color }}>
+              <Icon name={SPOT[selSpot.cat].icon} size={14} /> {SPOT[selSpot.cat].label}
+              {selSpot.id.startsWith('demo/') && <span className="text-mute">· Demo-Ort</span>}
+            </div>
+            <h2 className="display mt-1 text-3xl">{selSpot.name}</h2>
+            {pos && <p className="mt-1 font-cond font-bold text-gold">{distance(dist(selSpot.lat, selSpot.lng)!)} entfernt</p>}
+            <div className="label mt-5 mb-2">Aufträge für diesen Ort</div>
+            <div className="space-y-2">
+              {activitiesForSpot(selSpot.cat).map((a) => (
+                <button key={a.id} className="flex w-full items-center gap-3 rounded-2xl bg-white/5 px-4 py-3 text-left" onClick={() => { setSpotActivity({ a, spot: selSpot }); setSelected(null) }}>
+                  <DifficultyPips d={a.difficulty} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{a.title}</span>
+                    <span className="block truncate text-xs text-mute">{a.desc}</span>
+                  </span>
+                  {a.who === 'duo' && <Icon name="heart" size={15} className="shrink-0 text-pink" />}
+                  <Icon name="chevron" size={16} className="shrink-0 text-mute" />
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button className="btn btn-ghost" onClick={() => setNavFor(selSpot)}>
+                <Icon name="route" size={18} /> Route
+              </button>
+              <button
+                className="btn btn-ghost"
+                onClick={async () => {
+                  await act((b) => b.saveLocation({ kind: 'favorite', name: selSpot.name, note: SPOT[selSpot.cat].label, lat: selSpot.lat, lng: selSpot.lng, connectionId: null }), { success: 'Als Lieblingsort gespeichert' })
+                }}
+              >
+                <Icon name="star" size={18} /> Merken
+              </button>
+              <button className="btn btn-primary col-span-2" onClick={() => navigate(`new?lat=${selSpot.lat}&lng=${selSpot.lng}&place=${encodeURIComponent(selSpot.name)}`)}>
+                Eigene Mission hier
+              </button>
+            </div>
+          </div>
+        )}
+      </Sheet>
+      <ActivitySheet
+        activity={spotActivity?.a ?? null}
+        place={spotActivity ? { lat: spotActivity.spot.lat, lng: spotActivity.spot.lng, name: spotActivity.spot.name } : null}
+        onClose={() => setSpotActivity(null)}
+      />
 
       {/* place sheet */}
       <Sheet open={!!selPlace} onClose={() => setSelected(null)}>

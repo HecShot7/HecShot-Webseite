@@ -1,7 +1,7 @@
 // End-to-end test of the Phase-1 gameplay loop in demo mode.
 // Two tabs share one demo save: tab A plays the main character, tab B plays Nova.
 //   A creates a mission → B sees it in chat & on the map → B accepts → B completes
-//   → A confirms → rewards booked exactly once → Mission Complete on both sides → shared Bond.
+//   → A confirms → rewards booked exactly once → Mission Complete on both sides → shared Respekt.
 // Usage: npm run build && npx vite preview --port 4173 &  then  node scripts/e2e-demo.mjs [url]
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
@@ -141,9 +141,9 @@ try {
   // ---------- A confirms ----------
   await A.goto(URL_ + `#/mission/${mission.id}`)
   await A.getByRole('button', { name: 'Bestätigen' }).click()
-  await A.getByText(/\+10 Bond für euer Duo/).waitFor()
+  await A.getByText(/\+10 Respekt für euer Duo/).waitFor()
   await shot(A, '12-confirmed-A')
-  ok('A bestätigt → Toast „+10 Bond für euer Duo“')
+  ok('A bestätigt → Toast „+10 Respekt für euer Duo“')
   await closeReward(B)
   await shot(B, '13-complete-B')
   ok('B erhält Mission Complete')
@@ -179,7 +179,7 @@ try {
   await B.goto(URL_ + '#/crew')
   await B.waitForTimeout(600)
   await shot(B, '15-crew-B')
-  ok(`Gemeinsamer Fortschritt: Bond ${conn.bondPoints} auf beiden Seiten sichtbar`)
+  ok(`Gemeinsamer Fortschritt: Respekt ${conn.bondPoints} auf beiden Seiten sichtbar`)
 
   await A.goto(URL_ + '#/player')
   await A.waitForTimeout(600)
