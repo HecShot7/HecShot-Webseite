@@ -94,7 +94,7 @@ function ShopHome() {
                 <AvatarArt config={{ ...s.me.avatar, [ITEM[SIGNATURE[st.id]].slot]: SIGNATURE[st.id] }} className="h-full w-full" />
               </div>
               <div className="relative min-w-0 flex-1">
-                <div className="display truncate text-2xl leading-tight" style={{ color: st.color, textShadow: `0 0 18px ${st.color}88` }}>
+                <div className="display -mx-3 -my-2 truncate px-3 py-2 text-2xl leading-tight" style={{ color: st.color, textShadow: `0 0 10px ${st.color}77` }}>
                   {st.name}
                 </div>
                 <div className="truncate text-sm text-mute">{st.tagline}</div>
@@ -252,7 +252,7 @@ function Store({ id, initialItem }: { id: StoreId; initialItem: string | null })
           <button className="grid h-11 w-11 place-items-center rounded-full bg-white/5" onClick={() => back('shop')} aria-label="Zurück">
             <Icon name="back" />
           </button>
-          <div className="display truncate text-xl" style={{ color: st.color, textShadow: `0 0 16px ${st.color}99` }}>
+          <div className="display -mx-3 -my-2 truncate px-3 py-2 text-xl" style={{ color: st.color, textShadow: `0 0 10px ${st.color}88` }}>
             {st.name}
           </div>
           <CreditsPill credits={s.me.credits} />
