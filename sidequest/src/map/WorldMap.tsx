@@ -6,7 +6,25 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 
 // the bundler moves maplibre into our chunk, so tell it where its worker lives
 maplibregl.setWorkerUrl(new URL(workerUrl, location.href).href)
-import { viceStyle } from './style'
+import { BUNDLED, BUNDLED_CENTER, viceStyle } from './style'
+
+if (BUNDLED) {
+  // tiles & glyphs shipped with the test link: map/{z}/{x}/{y}.bin (gzip) and map/fonts/<Font-Name>/<range>.pbf
+  maplibregl.addProtocol('sqmap', async (params) => {
+    const rest = params.url.slice('sqmap://'.length)
+    const path = rest.startsWith('tiles/')
+      ? `map/${rest.slice(6)}.bin`
+      : `map/fonts/${decodeURIComponent(rest.slice(6)).split(',')[0].trim().replace(/ /g, '-')}`.replace(/\/([^/]+)$/, '/$1.pbf')
+    const res = await fetch(new URL(path, document.baseURI))
+    if (!res.ok) return { data: new ArrayBuffer(0) }
+    const buf = await res.arrayBuffer()
+    const head = new Uint8Array(buf, 0, Math.min(2, buf.byteLength))
+    if (head[0] === 0x1f && head[1] === 0x8b) {
+      return { data: await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() }
+    }
+    return { data: buf }
+  })
+}
 import { iconSvg } from '../components/Icon'
 import type { Pos } from '../lib/geo'
 
@@ -118,7 +136,7 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
     if (!el.current) return
     let m: MlMap
     try {
-      const init = cb.current.initial ?? { lat: 51.16, lng: 10.45, zoom: 5.3 }
+      const init = cb.current.initial ?? (BUNDLED ? BUNDLED_CENTER : { lat: 51.16, lng: 10.45, zoom: 5.3 })
       m = new maplibregl.Map({
         container: el.current,
         style: viceStyle(),

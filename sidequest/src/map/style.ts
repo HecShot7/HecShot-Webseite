@@ -7,6 +7,10 @@ import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
  */
 export const TILES_URL = import.meta.env.VITE_MAP_TILES_URL || 'https://tiles.openfreemap.org/planet'
 export const GLYPHS_URL = import.meta.env.VITE_MAP_GLYPHS_URL || 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf'
+/** Test-link build only (VITE_BUNDLED_MAP=1): Berlin tiles and fonts ship with the app under map/, because the
+ *  sandboxed preview can't reach any tile server. Production always uses the live tiles above. */
+export const BUNDLED = import.meta.env.VITE_BUNDLED_MAP === '1'
+export const BUNDLED_CENTER = { lat: 52.515, lng: 13.395, zoom: 12.6 }
 export const ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Daten von <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a>'
 
@@ -18,9 +22,11 @@ export function viceStyle(): StyleSpecification {
   return {
     version: 8,
     name: 'SIDEQUEST Vice Night',
-    glyphs: GLYPHS_URL,
+    glyphs: BUNDLED ? 'sqmap://fonts/{fontstack}/{range}' : GLYPHS_URL,
     sources: {
-      omt: { type: 'vector', url: TILES_URL, attribution: ATTRIBUTION },
+      omt: BUNDLED
+        ? { type: 'vector', tiles: ['sqmap://tiles/{z}/{x}/{y}'], minzoom: 0, maxzoom: 13, bounds: [12.9, 52.25, 13.95, 52.75], attribution: ATTRIBUTION }
+        : { type: 'vector', url: TILES_URL, attribution: ATTRIBUTION },
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#17151f' } },
