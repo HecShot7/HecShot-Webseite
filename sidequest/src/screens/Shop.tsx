@@ -6,13 +6,12 @@ import { AvatarArt } from '../components/Avatar'
 import { Icon } from '../components/Icon'
 import { Bar, useConfirm } from '../components/ui'
 import { DemoBackend } from '../lib/backend/demo'
-import { canWear, isFree, ITEM, ITEMS, itemsFor, lockReason, RARITY, shopLink, SLOT_LABEL, STORES, type Item, type Slot, type StoreId } from '../game/wardrobe'
+import { canWear, FACE_SLOTS, isFree, ITEM, ITEMS, itemsFor, lockReason, RARITY, shopLink, SLOT_LABEL, STORES, type Item, type Slot, type StoreId } from '../game/wardrobe'
 import { num } from '../lib/format'
 import { sfx } from '../lib/sfx'
 
-const FACE_SLOTS: Slot[] = ['eyes', 'hair', 'beard', 'head', 'face']
 /** the piece each storefront shows on your character */
-const SIGNATURE: Record<StoreId, string> = { barber: 'hair-pompadour', threads: 'top-racer', bling: 'face-aviator', studio: 'scene-palms' }
+const SIGNATURE: Record<StoreId, string> = { barber: 'hair-pompadour', threads: 'top-racer', bling: 'face-aviator', ink: 'tat-dragon', studio: 'scene-palms' }
 
 function useWardrobe() {
   const s = useSnap()

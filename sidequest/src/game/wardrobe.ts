@@ -6,11 +6,16 @@
  * Mirrored 1:1 in supabase/migrations/20261210000000_wardrobe.sql (checked by wardrobe.test.ts).
  */
 
-export const SLOTS = ['skin', 'eyes', 'hair', 'hairColor', 'beard', 'top', 'head', 'face', 'neck', 'scene'] as const
+export const SLOTS = [
+  'skin', 'faceShape', 'build', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'makeup', 'marks',
+  'hair', 'hairColor', 'beard', 'top', 'tattoo', 'head', 'face', 'ear', 'neck', 'scene',
+] as const
+/** body features: always free, no shop */
+export const BODY_SLOTS: Slot[] = ['skin', 'faceShape', 'build', 'nose', 'lips']
 export type Slot = (typeof SLOTS)[number]
 export type AvatarConfig = Record<Slot, string>
 export type Rarity = 'basic' | 'common' | 'rare' | 'epic' | 'legendary'
-export type StoreId = 'barber' | 'threads' | 'bling' | 'studio'
+export type StoreId = 'barber' | 'threads' | 'bling' | 'ink' | 'studio'
 
 export interface Item {
   id: string
@@ -28,7 +33,17 @@ export interface Item {
 
 export const SLOT_LABEL: Record<Slot, string> = {
   skin: 'Hautton',
-  eyes: 'Augen',
+  faceShape: 'Gesichtsform',
+  build: 'Statur',
+  eyes: 'Ausdruck',
+  eyeColor: 'Augenfarbe',
+  brows: 'Augenbrauen',
+  nose: 'Nase',
+  lips: 'Lippen',
+  makeup: 'Make-up',
+  marks: 'Narben & Details',
+  tattoo: 'Tattoo',
+  ear: 'Ohrschmuck',
   hair: 'Frisur',
   hairColor: 'Haarfarbe',
   beard: 'Bart',
@@ -40,10 +55,11 @@ export const SLOT_LABEL: Record<Slot, string> = {
 }
 
 export const STORES: { id: StoreId; name: string; tagline: string; slots: Slot[]; color: string; icon: string }[] = [
-  { id: 'barber', name: 'Fade Street Barber', tagline: 'Frisuren, Farben, Bärte', slots: ['hair', 'hairColor', 'beard'], color: '#F498C3', icon: 'scissors' },
+  { id: 'barber', name: 'Fade Street Barber', tagline: 'Frisuren, Farben, Bärte, Brauen', slots: ['hair', 'hairColor', 'beard', 'brows'], color: '#F498C3', icon: 'scissors' },
   { id: 'threads', name: 'Vice Threads', tagline: 'Jacken, Hemden, Statement-Pieces', slots: ['top'], color: '#A18AFF', icon: 'shirt' },
-  { id: 'bling', name: 'Bling & Shades', tagline: 'Caps, Brillen, Ketten', slots: ['head', 'face', 'neck'], color: '#F2CE83', icon: 'gem' },
-  { id: 'studio', name: 'Sunset Studio', tagline: 'Blick & Kulisse für dein Porträt', slots: ['eyes', 'scene'], color: '#FFAD76', icon: 'camera' },
+  { id: 'bling', name: 'Bling & Shades', tagline: 'Caps, Brillen, Ohrringe, Ketten', slots: ['head', 'face', 'ear', 'neck'], color: '#F2CE83', icon: 'gem' },
+  { id: 'ink', name: 'Neon Ink Parlor', tagline: 'Tattoos, Make-up, Narben, Linsen', slots: ['tattoo', 'makeup', 'marks', 'eyeColor'], color: '#80D5AF', icon: 'sparkle' },
+  { id: 'studio', name: 'Sunset Studio', tagline: 'Ausdruck & Kulisse für dein Porträt', slots: ['eyes', 'scene'], color: '#FFAD76', icon: 'camera' },
 ]
 
 export const RARITY: Record<Rarity, { label: string; color: string }> = {
@@ -67,13 +83,87 @@ export const ITEMS: Item[] = [
   free('skin', 'skin-7', 'Pfirsich', '#F3C9A8'),
   free('skin', 'skin-8', 'Mokka', '#704532'),
 
-  // ---- eyes
-  free('eyes', 'eyes-classic', 'Klassisch'),
+  // ---- face shape, build (free body features)
+  free('faceShape', 'shape-oval', 'Oval'),
+  free('faceShape', 'shape-square', 'Kantig'),
+  free('faceShape', 'shape-round', 'Rund'),
+  free('faceShape', 'shape-heart', 'Herz'),
+  free('faceShape', 'shape-long', 'Schmal'),
+  free('faceShape', 'shape-strong', 'Markant'),
+  free('build', 'build-slim', 'Schlank'),
+  free('build', 'build-normal', 'Normal'),
+  free('build', 'build-broad', 'Breit'),
+  free('build', 'build-strong', 'Kräftig'),
+  { id: 'build-hero', slot: 'build', name: 'Muskelpaket', price: 0, rarity: 'epic', minMissions: 40 },
+
+  // ---- expression
+  free('eyes', 'eyes-classic', 'Cool'),
   free('eyes', 'eyes-happy', 'Gute Laune'),
   free('eyes', 'eyes-chill', 'Chillig'),
   free('eyes', 'eyes-focus', 'Fokus'),
+  free('eyes', 'eyes-smirk', 'Grinsen'),
+  free('eyes', 'eyes-wink', 'Zwinkern'),
+  { id: 'eyes-boss', slot: 'eyes', name: 'Boss-Blick', price: 180, rarity: 'common', minLevel: 2 },
   { id: 'eyes-star', slot: 'eyes', name: 'Sternenblick', price: 300, rarity: 'rare', minLevel: 5, c: '#F2CE83' },
   { id: 'eyes-neon', slot: 'eyes', name: 'Neon-Blick', price: 700, rarity: 'epic', minLevel: 12, c: '#F498C3' },
+
+  // ---- eye colour
+  free('eyeColor', 'eye-brown', 'Braun', '#6B4128'),
+  free('eyeColor', 'eye-dark', 'Dunkel', '#2E1E17'),
+  free('eyeColor', 'eye-hazel', 'Haselnuss', '#8C6A2E'),
+  free('eyeColor', 'eye-green', 'Grün', '#4E8C5E'),
+  free('eyeColor', 'eye-blue', 'Blau', '#4A7FC0'),
+  free('eyeColor', 'eye-grey', 'Grau', '#7F8996'),
+  { id: 'eye-amber', slot: 'eyeColor', name: 'Bernstein', price: 120, rarity: 'common', c: '#D9952B' },
+  { id: 'eye-ice', slot: 'eyeColor', name: 'Eisblau', price: 260, rarity: 'rare', minLevel: 4, c: '#9FE3F5' },
+  { id: 'eye-violet', slot: 'eyeColor', name: 'Violett', price: 260, rarity: 'rare', minLevel: 4, c: '#A18AFF' },
+  { id: 'eye-split', slot: 'eyeColor', name: 'Zweifarbig', price: 500, rarity: 'epic', minLevel: 8, c: '#4A7FC0', c2: '#8C6A2E' },
+  { id: 'eye-pink', slot: 'eyeColor', name: 'Neon Pink', price: 650, rarity: 'epic', minLevel: 10, c: '#F498C3' },
+  { id: 'eye-gold', slot: 'eyeColor', name: 'Goldauge', price: 1200, rarity: 'legendary', minLevel: 20, c: '#F2CE83' },
+
+  // ---- brows
+  free('brows', 'brow-natural', 'Natürlich'),
+  free('brows', 'brow-thick', 'Buschig'),
+  free('brows', 'brow-thin', 'Schmal'),
+  free('brows', 'brow-straight', 'Gerade'),
+  free('brows', 'brow-arched', 'Geschwungen'),
+  { id: 'brow-slit', slot: 'brows', name: 'Mit Schnitt', price: 90, rarity: 'common' },
+  { id: 'brow-double', slot: 'brows', name: 'Doppelschnitt', price: 180, rarity: 'rare', minLevel: 3 },
+
+  // ---- nose, lips (free body features)
+  free('nose', 'nose-straight', 'Gerade'),
+  free('nose', 'nose-small', 'Klein'),
+  free('nose', 'nose-wide', 'Breit'),
+  free('nose', 'nose-hook', 'Adler'),
+  free('nose', 'nose-button', 'Stups'),
+  free('nose', 'nose-boxer', 'Boxer'),
+  free('lips', 'lips-natural', 'Natürlich'),
+  free('lips', 'lips-full', 'Voll'),
+  free('lips', 'lips-thin', 'Schmal'),
+  free('lips', 'lips-wide', 'Breit'),
+
+  // ---- make-up
+  free('makeup', 'mk-none', 'Ohne'),
+  free('makeup', 'mk-liner', 'Eyeliner'),
+  free('makeup', 'mk-blush', 'Rouge', '#F07A8A'),
+  { id: 'mk-wing', slot: 'makeup', name: 'Cat Eye', price: 80, rarity: 'common' },
+  { id: 'mk-red', slot: 'makeup', name: 'Rote Lippen', price: 80, rarity: 'common', c: '#C62F45' },
+  { id: 'mk-smokey', slot: 'makeup', name: 'Smokey Eyes', price: 150, rarity: 'common', c: '#3A2E48' },
+  { id: 'mk-berry', slot: 'makeup', name: 'Beerenlippen', price: 150, rarity: 'common', c: '#7C2A4E' },
+  { id: 'mk-neon', slot: 'makeup', name: 'Neon-Liner', price: 400, rarity: 'rare', minLevel: 5, c: '#F498C3' },
+  { id: 'mk-glitter', slot: 'makeup', name: 'Glitzer', price: 600, rarity: 'epic', minLevel: 9, c: '#F2CE83' },
+  { id: 'mk-war', slot: 'makeup', name: 'Kriegsbemalung', price: 900, rarity: 'epic', minLevel: 14, c: '#13121A' },
+  { id: 'mk-chrome', slot: 'makeup', name: 'Chrom-Lippen', price: 1400, rarity: 'legendary', minLevel: 22, c: '#C9D3E6' },
+
+  // ---- marks
+  free('marks', 'mark-none', 'Ohne'),
+  free('marks', 'mark-freckles', 'Sommersprossen'),
+  free('marks', 'mark-mole', 'Leberfleck'),
+  { id: 'mark-plaster', slot: 'marks', name: 'Pflaster', price: 60, rarity: 'common' },
+  { id: 'mark-scar', slot: 'marks', name: 'Narbe Wange', price: 150, rarity: 'common' },
+  { id: 'mark-eyescar', slot: 'marks', name: 'Narbe übers Auge', price: 350, rarity: 'rare', minLevel: 5 },
+  { id: 'mark-tear', slot: 'marks', name: 'Tränen-Tattoo', price: 500, rarity: 'rare', minLevel: 8 },
+  { id: 'mark-star', slot: 'marks', name: 'Stern-Tattoo', price: 700, rarity: 'epic', minLevel: 11, c: '#F498C3' },
 
   // ---- hair styles
   free('hair', 'hair-buzz', 'Buzz'),
@@ -90,6 +180,11 @@ export const ITEMS: Item[] = [
   { id: 'hair-spacebuns', slot: 'hair', name: 'Space Buns', price: 320, rarity: 'rare', minLevel: 5 },
   { id: 'hair-wolf', slot: 'hair', name: 'Wolf Cut', price: 380, rarity: 'rare', minLevel: 8 },
   { id: 'hair-pompadour', slot: 'hair', name: 'Pompadour', price: 800, rarity: 'epic', minLevel: 15 },
+  free('hair', 'hair-fade', 'Skin Fade'),
+  { id: 'hair-slick', slot: 'hair', name: 'Slick Back', price: 160, rarity: 'common' },
+  { id: 'hair-bob', slot: 'hair', name: 'Bob', price: 160, rarity: 'common' },
+  { id: 'hair-braids', slot: 'hair', name: 'Box Braids', price: 300, rarity: 'rare', minLevel: 3 },
+  { id: 'hair-dreads', slot: 'hair', name: 'Dreads', price: 300, rarity: 'rare', minLevel: 4 },
 
   // ---- hair colours
   free('hairColor', 'hc-black', 'Schwarz', '#1B1922'),
@@ -126,6 +221,22 @@ export const ITEMS: Item[] = [
   { id: 'top-gold', slot: 'top', name: 'Goldenes Sakko', price: 2500, rarity: 'legendary', minLevel: 25, c: '#F2CE83', c2: '#C9962F' },
   { id: 'top-crew', slot: 'top', name: 'Crew-Trikot', price: 0, rarity: 'rare', minDuo: 3, c: '#A18AFF', c2: '#F3EFEF' },
   { id: 'top-mvp', slot: 'top', name: 'MVP-Trikot', price: 0, rarity: 'epic', minMissions: 25, c: '#F498C3', c2: '#F2CE83' },
+  { id: 'top-turtle', slot: 'top', name: 'Rollkragen', price: 120, rarity: 'common', c: '#1B1922', c2: '#3A3650' },
+  { id: 'top-denim', slot: 'top', name: 'Jeansjacke', price: 200, rarity: 'common', c: '#4A6A9E', c2: '#F3EFEF' },
+  { id: 'top-vest', slot: 'top', name: 'Weste', price: 250, rarity: 'common', minLevel: 2, c: '#3A3650', c2: '#F3EFEF' },
+  { id: 'top-puffer', slot: 'top', name: 'Puffer', price: 380, rarity: 'rare', minLevel: 5, c: '#FFAD76', c2: '#13121A' },
+  { id: 'top-kimono', slot: 'top', name: 'Seiden-Kimono', price: 1200, rarity: 'epic', minLevel: 16, c: '#13121A', c2: '#F498C3' },
+
+  // ---- tattoos
+  free('tattoo', 'tat-none', 'Ohne'),
+  free('tattoo', 'tat-dots', 'Punkte'),
+  { id: 'tat-rose', slot: 'tattoo', name: 'Rose', price: 200, rarity: 'common', c: '#D9483B' },
+  { id: 'tat-stars', slot: 'tattoo', name: 'Sterne', price: 200, rarity: 'common' },
+  { id: 'tat-script', slot: 'tattoo', name: 'Schriftzug', price: 350, rarity: 'rare', minLevel: 4 },
+  { id: 'tat-wings', slot: 'tattoo', name: 'Flügel', price: 450, rarity: 'rare', minLevel: 7 },
+  { id: 'tat-tiger', slot: 'tattoo', name: 'Tiger', price: 900, rarity: 'epic', minLevel: 12, c: '#FFAD76' },
+  { id: 'tat-dragon', slot: 'tattoo', name: 'Drache', price: 1600, rarity: 'legendary', minLevel: 20, c: '#80D5AF' },
+  { id: 'tat-crew', slot: 'tattoo', name: 'Crew-Tattoo', price: 0, rarity: 'rare', minDuo: 4, c: '#A18AFF' },
 
   // ---- head
   free('head', 'head-none', 'Ohne'),
@@ -136,6 +247,8 @@ export const ITEMS: Item[] = [
   { id: 'head-bucket', slot: 'head', name: 'Bucket Hat', price: 260, rarity: 'rare', minLevel: 4, c: '#80D5AF' },
   { id: 'head-visor', slot: 'head', name: 'Neon-Visor', price: 750, rarity: 'epic', minLevel: 10, c: '#F498C3' },
   { id: 'head-crown', slot: 'head', name: 'Krone', price: 3000, rarity: 'legendary', minLevel: 30, c: '#F2CE83' },
+  { id: 'head-snap', slot: 'head', name: 'Snapback', price: 120, rarity: 'common', c: '#13121A', c2: '#F498C3' },
+  { id: 'head-fedora', slot: 'head', name: 'Fedora', price: 450, rarity: 'rare', minLevel: 6, c: '#2A2540', c2: '#F498C3' },
 
   // ---- face
   free('face', 'face-none', 'Ohne'),
@@ -145,12 +258,25 @@ export const ITEMS: Item[] = [
   { id: 'face-aviator', slot: 'face', name: 'Aviator', price: 300, rarity: 'rare', minLevel: 5, c: '#F2CE83' },
   { id: 'face-led', slot: 'face', name: 'LED-Brille', price: 850, rarity: 'epic', minLevel: 14, c: '#5FD3E8' },
 
+  // ---- ears
+  free('ear', 'ear-none', 'Ohne'),
+  free('ear', 'ear-stud', 'Stecker', '#E9E6EF'),
+  { id: 'ear-hoops', slot: 'ear', name: 'Creolen', price: 90, rarity: 'common', c: '#F2CE83' },
+  { id: 'ear-cross', slot: 'ear', name: 'Kreuz', price: 150, rarity: 'common', c: '#E9E6EF' },
+  { id: 'ear-multi', slot: 'ear', name: 'Mehrfach-Piercing', price: 240, rarity: 'rare', minLevel: 3, c: '#E9E6EF' },
+  { id: 'ear-pearl', slot: 'ear', name: 'Perle', price: 280, rarity: 'rare', minLevel: 4, c: '#F3EFEF' },
+  { id: 'ear-feather', slot: 'ear', name: 'Feder', price: 350, rarity: 'rare', minLevel: 6, c: '#80D5AF' },
+  { id: 'ear-diamond', slot: 'ear', name: 'Diamant', price: 900, rarity: 'epic', minLevel: 12, c: '#9FE3F5' },
+  { id: 'ear-gold', slot: 'ear', name: 'Goldcreolen XL', price: 1300, rarity: 'legendary', minLevel: 18, c: '#F2CE83' },
+
   // ---- neck
   free('neck', 'neck-none', 'Ohne'),
   free('neck', 'neck-chain', 'Kette', '#F2CE83'),
   { id: 'neck-scarf', slot: 'neck', name: 'Schal', price: 140, rarity: 'common', c: '#FFAD76' },
   { id: 'neck-palm', slot: 'neck', name: 'Palmen-Anhänger', price: 260, rarity: 'rare', minLevel: 4, c: '#F2CE83' },
   { id: 'neck-gold', slot: 'neck', name: 'Dicke Goldkette', price: 1000, rarity: 'epic', minLevel: 12, c: '#F2CE83' },
+  { id: 'neck-choker', slot: 'neck', name: 'Choker', price: 90, rarity: 'common', c: '#13121A' },
+  { id: 'neck-tags', slot: 'neck', name: 'Dog Tags', price: 200, rarity: 'rare', minLevel: 3, c: '#C9D3E6' },
 
   // ---- scenes
   free('scene', 'scene-dusk', 'Dämmerung', '#F498C3', '#A18AFF'),
@@ -171,13 +297,23 @@ export const itemsFor = (slot: Slot) => ITEMS.filter((i) => i.slot === slot)
 
 export const DEFAULT_AVATAR: AvatarConfig = {
   skin: 'skin-3',
+  faceShape: 'shape-oval',
+  build: 'build-normal',
   eyes: 'eyes-classic',
+  eyeColor: 'eye-brown',
+  brows: 'brow-natural',
+  nose: 'nose-straight',
+  lips: 'lips-natural',
+  makeup: 'mk-none',
+  marks: 'mark-none',
   hair: 'hair-side',
   hairColor: 'hc-black',
   beard: 'beard-none',
   top: 'top-jacket',
+  tattoo: 'tat-none',
   head: 'head-none',
   face: 'face-none',
+  ear: 'ear-none',
   neck: 'neck-none',
   scene: 'scene-dusk',
 }
@@ -246,9 +382,16 @@ export function randomAvatar(): AvatarConfig {
   if (Math.random() < 0.6) out.face = 'face-none'
   if (Math.random() < 0.7) out.neck = 'neck-none'
   if (Math.random() < 0.6) out.beard = 'beard-none'
+  if (Math.random() < 0.7) out.makeup = 'mk-none'
+  if (Math.random() < 0.6) out.marks = 'mark-none'
+  if (Math.random() < 0.7) out.tattoo = 'tat-none'
+  if (Math.random() < 0.5) out.ear = 'ear-none'
   return out
 }
 
-export const storeFor = (slot: Slot): StoreId => STORES.find((s) => s.slots.includes(slot))!.id
+/** slots whose thumbnails crop to the head */
+export const FACE_SLOTS: Slot[] = ['faceShape', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'makeup', 'marks', 'hair', 'beard', 'head', 'face', 'ear']
+
+export const storeFor = (slot: Slot): StoreId => STORES.find((s) => s.slots.includes(slot))?.id ?? 'studio'
 /** route to an item in its shop */
 export const shopLink = (i: Item) => `shop/${storeFor(i.slot)}?item=${i.id}`

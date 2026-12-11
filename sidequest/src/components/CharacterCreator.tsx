@@ -2,19 +2,20 @@ import { useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { AvatarArt } from './Avatar'
 import { Icon } from './Icon'
-import { canWear, isFree, itemsFor, lockReason, randomAvatar, RARITY, SLOT_LABEL, type AvatarConfig, type Item, type Slot, type UnlockProgress } from '../game/wardrobe'
+import { canWear, FACE_SLOTS, isFree, itemsFor, lockReason, randomAvatar, RARITY, SLOT_LABEL, type AvatarConfig, type Item, type Slot, type UnlockProgress } from '../game/wardrobe'
 import { sfx } from '../lib/sfx'
 
 export { randomAvatar }
 
 const GROUPS: { id: string; label: string; slots: Slot[] }[] = [
-  { id: 'body', label: 'Körper', slots: ['skin', 'eyes'] },
+  { id: 'body', label: 'Körper', slots: ['skin', 'build', 'faceShape'] },
+  { id: 'face', label: 'Gesicht', slots: ['eyes', 'eyeColor', 'brows', 'nose', 'lips'] },
   { id: 'hair', label: 'Haare', slots: ['hair', 'hairColor', 'beard'] },
+  { id: 'style', label: 'Make-up & Ink', slots: ['makeup', 'marks', 'tattoo'] },
   { id: 'top', label: 'Outfit', slots: ['top'] },
-  { id: 'extras', label: 'Extras', slots: ['head', 'face', 'neck'] },
+  { id: 'extras', label: 'Accessoires', slots: ['head', 'face', 'ear', 'neck'] },
   { id: 'scene', label: 'Kulisse', slots: ['scene'] },
 ]
-const FACE_SLOTS: Slot[] = ['eyes', 'hair', 'beard', 'head', 'face']
 
 /**
  * Character creator. Shows every item of a slot: wearable ones can be picked,
@@ -143,7 +144,7 @@ function Option({ item, value, active, wearable, owned, progress, onPick }: { it
   const label = `${item.name}${wearable ? '' : lock ? ` – gesperrt: ${lock.text}` : ` – ${item.price} Credits`}`
   const rarity = !isFree(item) && RARITY[item.rarity].color
 
-  if (item.slot === 'skin' || item.slot === 'hairColor') {
+  if (item.slot === 'skin' || item.slot === 'hairColor' || item.slot === 'eyeColor') {
     return (
       <button onClick={onPick} aria-label={label} aria-pressed={active} title={item.name} className="relative flex flex-col items-center gap-1">
         <span

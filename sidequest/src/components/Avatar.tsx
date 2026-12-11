@@ -1,32 +1,26 @@
-import { createContext, useContext, useId, type ReactNode } from 'react'
+import { createContext, useId, type ReactNode } from 'react'
 import type { Profile } from '../lib/types'
 import { ITEM, normalizeAvatar, type AvatarConfig, type Item } from '../game/wardrobe'
+import { INK, mix } from './avatar/color'
+import { RIM, Scene } from './avatar/scene'
+
+export { mix }
 
 /*
- * The character portrait – one 100×100 SVG in a comic-poster style:
- * thick ink outlines, hard cel shading (light from the top left) and a neon rim light
- * on the shadow side that takes its colour from the scene.
+ * The character portrait – one 100×100 SVG in a neon-noir poster style:
+ * every piece is drawn flat with an ink outline, then the whole figure is lit at once –
+ * a hard key light from the left, a violet shadow over the right side and a neon rim light
+ * on the shadow edge that takes its colour from the scene.
  *
- * Shapes are written once, without fill, and handed to <Cel>, which draws them
- * as outline → rim → shadow → lit base.
+ * The head and everything on it is drawn in "head space" (skull 34.5…65.5, top at 21.5,
+ * eye line 45.6) and scaled into the portrait, so hats, glasses and hair share one frame.
  *
- * Layers: scene → hair (back) → neck/body/top → neck item → head → beard → face → hair (front) → head item → glasses
+ * Layers: scene → hair (back) → neck, tattoo → top → neck item → ears → head → face → beard
+ *         → hair (front) → earrings → head item → glasses → lighting
  */
 
-const INK = '#13121A'
-const SHADOW_TINT = '#3A2766'
 const it = (id: string): Item => ITEM[id] ?? { id, slot: 'skin', name: '', price: 0, rarity: 'basic' }
-
-// ---------------------------------------------------------------- colour helpers
-const hex = (h: string) => {
-  const n = parseInt(h.replace('#', '').padEnd(6, '0').slice(0, 6), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-export function mix(a: string, b: string, t: number) {
-  const A = hex(a)
-  const B = hex(b)
-  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('')
-}
+const SHADOW_TINT = '#2A1D4E'
 const shadeOf = (c: string) => mix(c, SHADOW_TINT, 0.42)
 const lightOf = (c: string) => mix(c, '#FFFFFF', 0.45)
 
@@ -34,17 +28,17 @@ const Light = createContext({ rim: '#F498C3' })
 const useSvgId = () => useId().replace(/[^a-zA-Z0-9]/g, '')
 
 /**
- * Cel-shaded shape: `children` are bare SVG shapes (no fill). They are drawn as
- * outline, rim light, shadow and lit base. `base` is the hex used for the shadow
- * when `fill` is a gradient.
+ * A flat, ink-outlined shape with a thin key-light edge on its upper left.
+ * `children` are bare SVG shapes (no fill). `base` is the hex used for the light edge
+ * when `fill` is a gradient. (`o` and `rim` are kept for older call sites.)
  */
-function Cel({ children, fill, base, o = 2.2, sw = 1.1, rim = true }: { children: ReactNode; fill: string; base?: string; o?: number; sw?: number; rim?: boolean }) {
+function Cel({ children, fill, base, o = 2.2, sw = 1.1 }: { children: ReactNode; fill: string; base?: string; o?: number; sw?: number; rim?: boolean }) {
   const id = useSvgId()
-  const light = useContext(Light)
   const b = base ?? fill
+  const e = Math.min(0.75, 0.22 + o * 0.12)
   return (
     <g>
-      <mask id={id} maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
+      <mask id={id} maskUnits="userSpaceOnUse" x="-40" y="-40" width="180" height="180">
         <g fill="#fff">{children}</g>
       </mask>
       {sw > 0 && (
@@ -53,11 +47,8 @@ function Cel({ children, fill, base, o = 2.2, sw = 1.1, rim = true }: { children
         </g>
       )}
       <g mask={`url(#${id})`}>
-        <g fill={rim ? light.rim : shadeOf(b)}>{children}</g>
-        <g fill={shadeOf(b)} transform={`translate(${-o * 0.32} ${-o * 0.3})`}>
-          {children}
-        </g>
-        <g fill={fill} transform={`translate(${-o} ${-o * 1.1})`}>
+        <g fill={lightOf(b)}>{children}</g>
+        <g fill={fill} transform={`translate(${e} ${e * 0.9})`}>
           {children}
         </g>
       </g>
@@ -79,240 +70,81 @@ function scallop(cx: number, cy: number, r: number, n: number, amp: number, from
   return d + (span >= 360 ? 'Z' : '')
 }
 
-// ---------------------------------------------------------------- body geometry
-const HEAD = 'M34.5 41C34.5 27.5 41.5 21.5 50 21.5S65.5 27.5 65.5 41C65.5 50 63.5 56.5 59 61C56 64 53 65.8 50 65.8S44 64 41 61C36.5 56.5 34.5 50 34.5 41Z'
-const EAR_L = 'M35.4 43.2C31.2 41 29.6 45.6 30.8 49C31.6 51.4 33.8 52.4 35.8 51.2Z'
-const EAR_R = 'M64.6 43.2C68.8 41 70.4 45.6 69.2 49C68.4 51.4 66.2 52.4 64.2 51.2Z'
-const NECK = 'M43.2 55H56.8L57.8 73.5Q50 78 42.2 73.5Z'
-const BODY = 'M6 101C7 87 15.5 79.5 30 76.5L42 72.6Q50 76.2 58 72.6L70 76.5C84.5 79.5 93 87 94 101Z'
-
-// ---------------------------------------------------------------- scenes
-const RIM: Record<string, string> = {
-  'scene-dusk': '#FFAD76',
-  'scene-peach': '#F498C3',
-  'scene-violet': '#F498C3',
-  'scene-mint': '#A18AFF',
-  'scene-gold': '#F498C3',
-  'scene-night': '#A18AFF',
-  'scene-palms': '#F498C3',
-  'scene-skyline': '#F498C3',
-  'scene-grid': '#5FD3E8',
-  'scene-duo': '#F498C3',
-  'scene-legend': '#F2CE83',
-}
-
-function RetroSun({ uid, cx = 50, cy = 50, r = 24, top, bottom, gaps = true }: { uid: string; cx?: number; cy?: number; r?: number; top: string; bottom: string; gaps?: boolean }) {
-  return (
-    <g>
-      <defs>
-        <linearGradient id={`sun${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={top} />
-          <stop offset="1" stopColor={bottom} />
-        </linearGradient>
-        <mask id={`sunm${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-          <rect width="100" height="100" fill="#fff" />
-          {gaps &&
-            [0, 1, 2, 3, 4].map((i) => {
-              const y = cy + 2 + i * 4.6
-              return <rect key={i} x="0" y={y} width="100" height={0.9 + i * 0.55} fill="#000" />
-            })}
-        </mask>
-      </defs>
-      <circle cx={cx} cy={cy} r={r + 6} fill={top} opacity=".18" />
-      <circle cx={cx} cy={cy} r={r} fill={`url(#sun${uid})`} mask={`url(#sunm${uid})`} />
-    </g>
-  )
-}
-
-function Palm({ x, y, s = 1, flip = false }: { x: number; y: number; s?: number; flip?: boolean }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${flip ? -s : s} ${s})`} fill={INK}>
-      <path d="M-1.2 60C-0.5 40 1 20 4 0L6 .6C3.5 20 2.4 40 2 60Z" />
-      <path d="M5 0C-4-6-14-4-20 3C-12-1-5-1 4 2Z" />
-      <path d="M5 0C0-10-8-14-15-13C-8-10-3-6 3.5 1.5Z" />
-      <path d="M5 0C9-9 17-12 24-10C17-8 11-4 6 1.5Z" />
-      <path d="M5 0C14-4 22-1 27 6C20 2 13 1 5.5 2.5Z" />
-      <path d="M5 0C10 3 13 9 13 16C10 10 7 6 4.5 2Z" />
-    </g>
-  )
-}
-
-function Halftone({ uid, color = INK, opacity = 0.35, from = 55 }: { uid: string; color?: string; opacity?: number; from?: number }) {
-  return (
-    <g>
-      <defs>
-        <pattern id={`ht${uid}`} width="2.6" height="2.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <circle cx="1.3" cy="1.3" r=".55" fill={color} />
-        </pattern>
-        <linearGradient id={`htg${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity="0" />
-          <stop offset="1" stopColor="#fff" stopOpacity="1" />
-        </linearGradient>
-        <mask id={`htm${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-          <rect y={from} width="100" height={100 - from} fill={`url(#htg${uid})`} />
-        </mask>
-      </defs>
-      <rect width="100" height="100" fill={`url(#ht${uid})`} mask={`url(#htm${uid})`} opacity={opacity} />
-    </g>
-  )
-}
-
-function Scene({ item, uid }: { item: Item; uid: string }) {
-  const c = item.c ?? '#F498C3'
-  const c2 = item.c2 ?? '#A18AFF'
-  const sky = (
-    <defs>
-      <linearGradient id={`sc${uid}`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor={c2} />
-        <stop offset=".62" stopColor={c} />
-        <stop offset="1" stopColor={mix(c, INK, 0.25)} />
-      </linearGradient>
-      <radialGradient id={`vg${uid}`} cx=".5" cy=".45" r=".75">
-        <stop offset=".55" stopColor={INK} stopOpacity="0" />
-        <stop offset="1" stopColor={INK} stopOpacity=".55" />
-      </radialGradient>
-    </defs>
-  )
-  const vignette = <rect width="100" height="100" fill={`url(#vg${uid})`} />
-  const bg = <rect width="100" height="100" fill={`url(#sc${uid})`} />
-
-  switch (item.id) {
-    case 'scene-night':
-      return (
-        <g>
-          {sky}
-          {bg}
-          <g fill="#F3EFEF">
-            {[[12, 12, 0.7], [24, 26, 0.5], [80, 10, 0.8], [70, 30, 0.5], [90, 40, 0.6], [8, 44, 0.5], [40, 8, 0.6]].map(([x, y, r]) => (
-              <circle key={`${x}${y}`} cx={x} cy={y} r={r} opacity=".8" />
-            ))}
-          </g>
-          <circle cx="78" cy="20" r="8" fill="#F3EFEF" opacity=".9" />
-          <circle cx="81.5" cy="17.5" r="7.2" fill={c2} />
-          <path d="M0 100V70H7V64H14V72H20V58H27V68H73V60H80V52H86V66H93V62H100V100Z" fill={INK} opacity=".55" />
-          {vignette}
-        </g>
-      )
-    case 'scene-palms':
-      return (
-        <g>
-          {sky}
-          {bg}
-          <RetroSun uid={uid} cy={54} r={26} top="#FFE3A3" bottom="#F498C3" />
-          <rect y="72" width="100" height="28" fill={INK} opacity=".35" />
-          <Halftone uid={uid} />
-          <Palm x={6} y={46} s={0.95} />
-          <Palm x={94} y={52} s={0.8} flip />
-          {vignette}
-        </g>
-      )
-    case 'scene-skyline':
-      return (
-        <g>
-          {sky}
-          {bg}
-          <RetroSun uid={uid} cy={58} r={22} top="#FFAD76" bottom="#F498C3" />
-          <path d="M0 100V60H6V50H13V63H19V40H26V56H32V68H68V48H74V34H81V52H88V44H95V60H100V100Z" fill={INK} opacity=".88" />
-          <g fill="#F2CE83">
-            {[[2, 64], [8, 54], [8, 58], [15, 66], [21, 44], [21, 50], [27, 60], [70, 52], [76, 38], [76, 44], [83, 56], [90, 48], [96, 64]].map(([x, y]) => (
-              <rect key={`${x}-${y}`} x={x} y={y} width="1.8" height="2" opacity=".85" />
-            ))}
-          </g>
-          {vignette}
-        </g>
-      )
-    case 'scene-grid':
-      return (
-        <g>
-          {sky}
-          {bg}
-          <RetroSun uid={uid} cy={50} r={22} top="#F2CE83" bottom="#F498C3" />
-          <path d="M0 64L14 52L24 58L38 46L50 60L62 48L76 57L88 50L100 60V64Z" fill={INK} opacity=".9" />
-          <rect y="64" width="100" height="36" fill={INK} />
-          <g stroke="#F498C3" strokeWidth=".6">
-            {[66, 69, 73, 78, 85, 94].map((y) => (
-              <path key={y} d={`M0 ${y}H100`} opacity=".8" />
-            ))}
-            {[-5, -3, -1.6, -.6, .6, 1.6, 3, 5].map((dx) => (
-              <path key={dx} d={`M${50 + dx * 4} 64L${50 + dx * 26} 100`} opacity=".7" />
-            ))}
-          </g>
-          <path d="M0 64H100" stroke="#5FD3E8" strokeWidth=".8" />
-          <g fill="#F3EFEF">
-            <circle cx="12" cy="14" r=".7" />
-            <circle cx="86" cy="10" r=".9" />
-            <circle cx="72" cy="24" r=".5" />
-            <circle cx="22" cy="30" r=".5" />
-          </g>
-          {vignette}
-        </g>
-      )
-    case 'scene-duo':
-      return (
-        <g>
-          {sky}
-          {bg}
-          <RetroSun uid={uid} cy={56} r={27} top="#FFE3A3" bottom="#FFAD76" />
-          <Halftone uid={uid} color="#F498C3" opacity={0.5} from={60} />
-          <g fill="#F3EFEF" stroke={INK} strokeWidth=".7">
-            <path d="M13 18c0-3.4 4.6-3.4 4.6 0 0-3.4 4.6-3.4 4.6 0 0 3.4-4.6 5.6-4.6 6.8 0-1.2-4.6-3.4-4.6-6.8Z" />
-            <path d="M79 26c0-2.6 3.6-2.6 3.6 0 0-2.6 3.6-2.6 3.6 0 0 2.6-3.6 4.3-3.6 5.2 0-.9-3.6-2.6-3.6-5.2Z" />
-          </g>
-          <Palm x={4} y={52} s={0.75} />
-          <Palm x={96} y={52} s={0.75} flip />
-          {vignette}
-        </g>
-      )
-    case 'scene-legend':
-      return (
-        <g>
-          <defs>
-            <radialGradient id={`lg${uid}`} cx=".5" cy=".55" r=".6">
-              <stop offset="0" stopColor="#4a3a1c" />
-              <stop offset="1" stopColor={INK} />
-            </radialGradient>
-            <radialGradient id={`vg${uid}`} cx=".5" cy=".45" r=".75">
-              <stop offset=".55" stopColor={INK} stopOpacity="0" />
-              <stop offset="1" stopColor={INK} stopOpacity=".6" />
-            </radialGradient>
-          </defs>
-          <rect width="100" height="100" fill={`url(#lg${uid})`} />
-          <g fill={c} opacity=".22">
-            {Array.from({ length: 16 }, (_, i) => (
-              <path key={i} d="M50 56L47.5 -20H52.5Z" transform={`rotate(${i * 22.5} 50 56)`} />
-            ))}
-          </g>
-          <circle cx="50" cy="54" r="30" fill={c} opacity=".16" />
-          <Halftone uid={uid} color={c} opacity={0.3} from={50} />
-          <g fill={c} stroke={INK} strokeWidth=".5">
-            <path d="M14 14l1.4 3 3.2.4-2.4 2.2.7 3.2-2.9-1.6-2.9 1.6.7-3.2-2.4-2.2 3.2-.4Z" />
-            <path d="M85 20l1.1 2.3 2.5.3-1.8 1.7.5 2.5-2.3-1.3-2.3 1.3.5-2.5-1.8-1.7 2.5-.3Z" />
-            <path d="M80 6l.8 1.6 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2Z" />
-          </g>
-          <rect width="100" height="100" fill={`url(#vg${uid})`} />
-        </g>
-      )
-    default:
-      // dusk, peach, violet, mint, gold
-      return (
-        <g>
-          {sky}
-          {bg}
-          <RetroSun uid={uid} cy={56} r={25} top={mix('#FFE3A3', c, 0.25)} bottom={mix('#FFAD76', c, 0.35)} />
-          <rect y="74" width="100" height="26" fill={INK} opacity=".18" />
-          <Halftone uid={uid} opacity={0.28} />
-          {vignette}
-        </g>
-      )
+/** closed Catmull-Rom spline through the points */
+function spline(pts: [number, number][]) {
+  const n = pts.length
+  const p = (i: number) => pts[(i + n) % n]
+  const f = (v: number) => v.toFixed(2)
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`
+  for (let i = 0; i < n; i++) {
+    const [p0, p1, p2, p3] = [p(i - 1), p(i), p(i + 1), p(i + 2)]
+    d += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`
   }
+  return d + 'Z'
 }
 
-// ---------------------------------------------------------------- hair
+// ---------------------------------------------------------------- body geometry (portrait space)
+const NECK = 'M43.6 52H56.4L57.6 73.5Q50 78 42.4 73.5Z'
+const BODY = 'M6 101C7 87 15.5 79.5 30 76.5L42 72.6Q50 76.2 58 72.6L70 76.5C84.5 79.5 93 87 94 101Z'
+/** where the key light ends: everything right of this line is in shadow */
+const TERM_LINE = 'M55.4-10C56.6 10 57 18 57.6 24C58.6 31 59.6 36 58.6 41.4C57.8 45.4 55.6 47.6 54.6 50.6C53.6 53.6 53.2 56 53.8 59.6C54.6 64 56 68.6 58.6 72.6C61.8 78 63.8 86 64.6 110'
+const TERMINATOR = TERM_LINE + 'H140V-10Z'
+/** head space → portrait */
+const HEAD_T = 'translate(50 19.2) scale(.9) translate(-50 -21.5)'
+
+const BUILD: Record<string, { sx: number; neck: number }> = {
+  'build-slim': { sx: 0.88, neck: 0.9 },
+  'build-normal': { sx: 1, neck: 1 },
+  'build-broad': { sx: 1.09, neck: 1.06 },
+  'build-strong': { sx: 1.17, neck: 1.14 },
+  'build-hero': { sx: 1.25, neck: 1.2 },
+}
+const scaleX = (s: number) => `translate(50 0) scale(${s} 1) translate(-50 0)`
+
+// ---------------------------------------------------------------- face shapes (head space)
+interface FaceShape {
+  cheek: number
+  jaw: number
+  chin: number
+  chinY: number
+  corner?: boolean
+}
+const FACE: Record<string, FaceShape> = {
+  'shape-oval': { cheek: 14.8, jaw: 11.6, chin: 5.2, chinY: 67.6 },
+  'shape-square': { cheek: 15.2, jaw: 14.1, chin: 7.6, chinY: 67, corner: true },
+  'shape-round': { cheek: 15.6, jaw: 13.4, chin: 7, chinY: 66.2 },
+  'shape-heart': { cheek: 15.3, jaw: 10.6, chin: 3.8, chinY: 67.8 },
+  'shape-long': { cheek: 14.2, jaw: 11.4, chin: 5.4, chinY: 69.2 },
+  'shape-strong': { cheek: 15.4, jaw: 14.6, chin: 8.6, chinY: 68.4, corner: true },
+}
+function headPath(f: FaceShape, grow = 0) {
+  const side: [number, number][] = [
+    [58.8, 23.2 - grow],
+    [64.4 + grow, 30],
+    [65.6 + grow, 38.5],
+    [50 + f.cheek + grow, 46],
+    [50 + (f.cheek + f.jaw) / 2 + grow, 52.6],
+    [50 + f.jaw + grow, 58.6 + grow * 0.4],
+    ...(f.corner ? ([[50 + f.jaw - 1.6 + grow, f.chinY - 3.6 + grow]] as [number, number][]) : []),
+    [50 + f.chin + grow, f.chinY - 1.1 + grow],
+  ]
+  const mirror = side.map(([x, y]) => [100 - x, y] as [number, number]).reverse()
+  return spline([[50, 21.3 - grow], ...side, [50, f.chinY + grow], ...mirror])
+}
+function earPath(f: FaceShape, side: -1 | 1) {
+  const x = 50 + side * (f.cheek - 0.4)
+  const s = side
+  return `M${x - s * 0.4} 43.4C${x + s * 3.6} 40.6 ${x + s * 5.6} 45.4 ${x + s * 4.2} 49.6C${x + s * 3.4} 52.4 ${x + s * 1.6} 54 ${x - s * 0.6} 52.6Z`
+}
+
+// ---------------------------------------------------------------- hair (head space)
 interface HairShape {
   back?: ReactNode
   front?: ReactNode
   /** light strands drawn on top of the front shape */
   shine?: string
+  /** texture lines on the back hair */
+  backShine?: string
   /** shaved sides, drawn on the head at low opacity */
   shaved?: boolean
 }
@@ -390,6 +222,49 @@ const HAIR: Record<string, HairShape> = {
 }
 
 // ---------------------------------------------------------------- outfits
+
+const strands = (xs: number[], top: number, bottom: number, w: number) =>
+  xs.map((x) => <rect key={x} x={x - w / 2} y={top} width={w} height={bottom - top} rx={w / 2} />)
+const braidMarks = (xs: number[], top: number, bottom: number, w: number) =>
+  xs.map((x) => Array.from({ length: Math.floor((bottom - top) / 3.4) }, (_, i) => `M${x - w / 2 + 0.3} ${top + 2 + i * 3.4}l${w / 2 - 0.3} 1.4l${w / 2 - 0.3}-1.4`).join('')).join('')
+const BRAIDS = [30.6, 33.8, 37, 63, 66.2, 69.4]
+const DREADS = [30.2, 34.4, 38.6, 61.4, 65.6, 69.8]
+
+Object.assign(HAIR, {
+  'hair-fade': {
+    shaved: true,
+    front: <path d="M35.4 37.6C34.6 23.6 40.6 18.2 50 18.2S65.4 23.6 64.6 37.6C62.8 32.2 57.8 29.4 50 29.4S37.2 32.2 35.4 37.6Z" />,
+    shine: 'M41 23.4Q46 20.6 52 20.8M45 26.4Q50 24.6 56 25.4',
+  },
+  'hair-slick': {
+    front: <path d="M34 42C32.8 25 40 18.8 50 18.8S67.2 25 66 42C64.6 33.4 58.6 28.6 50 28.6S35.4 33.4 34 42Z" />,
+    shine: 'M39.4 30Q44 22.4 52 21.6M43 29Q47 24.4 54 23.6M47 28.6Q51 25.4 58 25.4M57 23Q61 24.6 63 29',
+  },
+  'hair-bob': {
+    back: <path d="M31.6 42C29.8 17.6 70.2 17.6 68.4 42L69.6 63.4Q60 67.6 50 67.2Q40 67.6 30.4 63.4Z" />,
+    front: <path d="M33 47C30.8 24.6 39 18.4 50 18.4S69.2 24.6 67 47C66.4 41.4 65.4 37.4 64.2 35.2H35.8C34.6 37.4 33.6 41.4 33 47Z" />,
+    shine: 'M40 23.6Q46 20.8 52 21.2M55 21.4Q60 22.4 62.6 25.6',
+  },
+  'hair-braids': {
+    back: <g>{strands(BRAIDS, 34, 90, 3)}</g>,
+    front: <path d="M33.8 43C32.6 25.2 40 19 50 19S67.4 25.2 66.2 43C64.6 34.6 58.4 30 50 30S35.4 34.6 33.8 43Z" />,
+    shine: 'M44.4 20.6L42.6 30M50 19.4V29.6M55.6 20.6L57.4 30M37.6 27.4L45.6 26.4M54.4 26.4L62.4 27.4',
+    backShine: braidMarks(BRAIDS, 36, 88, 3),
+  },
+  'hair-dreads': {
+    back: <g>{strands(DREADS, 32, 86, 3.8)}</g>,
+    front: (
+      <g>
+        <path d="M33.6 44C32 25 40 18.6 50 18.6S68 25 66.4 44C64.4 35.4 58.2 30.4 50 30.4S35.6 35.4 33.6 44Z" />
+        <path d={scallop(50, 14.2, 6.4, 7, 1.6)} />
+      </g>
+    ),
+    shine: 'M41 24Q46 21.4 50 21.6M47 12.4Q50 10.6 53 12.4',
+    backShine: DREADS.map((x) => `M${x} 40v6M${x} 52v5M${x} 63v6M${x} 75v5`).join(''),
+  },
+} satisfies Record<string, HairShape>)
+
+// ---------------------------------------------------------------- outfits (portrait space)
 function Top({ item, skin }: { item: Item; skin: string }) {
   const { c = '#2f2c3d', c2 = '#F498C3' } = item
   const fold = (d: string, color = shadeOf(c), w = 0.9) => <path d={d} stroke={color} strokeWidth={w} fill="none" strokeLinecap="round" />
@@ -629,7 +504,76 @@ function Top({ item, skin }: { item: Item; skin: string }) {
           )}
         </g>
       )
-    default: // top-jacket
+    case 'top-turtle':
+      return (
+        <g>
+          {body}
+          <Cel fill={c2} o={1.6} sw={0.9}>
+            <path d="M42.6 62Q50 64.4 57.4 62L58.4 74.6Q50 79.4 41.6 74.6Z" />
+          </Cel>
+          <path d="M43 66Q50 68.4 57 66M42.6 70Q50 72.6 57.4 70M45 64v10.6M50 64.6v11.6M55 64v10.6" stroke={shadeOf(c2)} strokeWidth=".55" fill="none" />
+          {fold('M30 86Q33 92 32 101M70 86Q67 92 68 101M44 84Q50 86 56 84')}
+        </g>
+      )
+    case 'top-vest':
+      return (
+        <g>
+          <Cel fill={c2} o={4}>
+            <path d={BODY} />
+          </Cel>
+          {fold('M24 88Q27 94 26 101M76 88Q73 94 74 101', shadeOf(c2))}
+          <Cel fill={c} o={2.6} sw={0.9}>
+            <path d="M33 101C33 90 34.6 81 38 75.2L43.4 73.4L50 89.4L56.6 73.4L62 75.2C65.4 81 67 90 67 101Z" />
+          </Cel>
+          <Cel fill={mix(c2, '#FFFFFF', 0.2)} o={1} sw={0.7}>
+            <path d="M42.6 72.4L50 81.6L57.4 72.4Q50 76 42.6 72.4Z" />
+          </Cel>
+          <path d="M49.6 80.6L50.4 86L49.4 90L50 94" stroke={'#F498C3'} strokeWidth="1.6" fill="none" />
+          <g fill={lightOf(c)} stroke={INK} strokeWidth=".35">
+            <circle cx="51.6" cy="92" r=".75" />
+            <circle cx="52.2" cy="96" r=".75" />
+          </g>
+          {fold('M38 92Q42 94 41 101M62 92Q58 94 59 101')}
+        </g>
+      )
+    case 'top-puffer':
+      return (
+        <g>
+          <Cel fill={c} o={4}>
+            <path d="M4 101C4.6 86 13 78 28.4 74.6L41 70.6Q50 75 59 70.6L71.6 74.6C87 78 95.4 86 96 101Z" />
+          </Cel>
+          {fold('M14 86Q30 81 42 82.6M86 86Q70 81 58 82.6M8 94Q28 88 43 90M92 94Q72 88 57 90', shadeOf(c), 1.1)}
+          <Cel fill={c} o={2} sw={0.9}>
+            <path d="M40.4 68.4Q50 73.4 59.6 68.4L60.8 76.4Q50 82.4 39.2 76.4Z" />
+          </Cel>
+          <path d="M50 77.4V101" stroke={c2} strokeWidth="1.3" />
+          <path d="M50 77.4V101" stroke={lightOf(c)} strokeWidth=".4" strokeDasharray="1 1" />
+          <rect x="48.8" y="78" width="2.4" height="3.6" rx=".6" fill={c2} stroke={INK} strokeWidth=".4" />
+          <path d="M42 98h4M54 98h4" stroke={shadeOf(c)} strokeWidth=".9" />
+        </g>
+      )
+    case 'top-kimono':
+      return (
+        <g>
+          {body}
+          <Cel fill={skin} o={1.2} sw={0.8}>
+            <path d="M43.4 72.8L50 88L56.6 72.8Q50 75.8 43.4 72.8Z" />
+          </Cel>
+          <g fill={c2} opacity=".55">
+            {[[22, 88], [30, 96], [70, 90], [80, 84], [64, 99], [86, 96], [16, 95]].map(([x, y]) => (
+              <path key={`${x}${y}`} d={`M${x} ${y - 2}q1.4 1.4 0 2q-1.4-.6 0-2ZM${x - 2} ${y}q1.4-1.4 2 0q-.6 1.4-2 0ZM${x + 2} ${y}q-1.4-1.4-2 0q.6 1.4 2 0ZM${x} ${y + 2}q1.4-1.4 0-2q-1.4.6 0 2Z`} />
+            ))}
+          </g>
+          <Cel fill={c2} o={1.4} sw={0.9}>
+            <path d="M41.8 72.2L37.4 74.4L48.4 101H53.6Z" />
+            <path d="M58.2 72.2L62.6 74.4L54.4 94.6L51.8 88.6Z" />
+          </Cel>
+          <path d="M33 92H67" stroke={INK} strokeWidth="3.4" />
+          <path d="M33 92H67" stroke={c2} strokeWidth="2" />
+          {armFolds}
+        </g>
+      )
+    default: // top-jacket, top-denim
       return (
         <g>
           {body}
@@ -706,210 +650,8 @@ function Neck({ item }: { item: Item }) {
 }
 
 // ---------------------------------------------------------------- beards
-function Beard({ id, fill, base }: { id: string; fill: string; base: string }) {
-  const stache = (
-    <Cel fill={fill} base={base} o={0.9} sw={0.6}>
-      <path d="M44 56.4Q47 53.6 50 55.2Q53 53.6 56 56.4Q54 58.6 50 57.2Q46 58.6 44 56.4Z" />
-    </Cel>
-  )
-  switch (id) {
-    case 'beard-stubble':
-      return (
-        <path
-          d="M35.2 46C35.6 54 38.4 59 41.2 61.4C44 64 47 65.6 50 65.6S56 64 58.8 61.4C61.6 59 64.4 54 64.8 46C63 53 60 56.8 56 58.4Q50 60.4 44 58.4C40 56.8 37 53 35.2 46Z"
-          fill={shadeOf(base)}
-          opacity=".42"
-        />
-      )
-    case 'beard-moustache':
-      return stache
-    case 'beard-goatee':
-      return (
-        <g>
-          {stache}
-          <Cel fill={fill} base={base} o={1} sw={0.6}>
-            <path d="M46 61Q50 62.8 54 61Q53.6 66 50 67.2Q46.4 66 46 61Z" />
-          </Cel>
-        </g>
-      )
-    case 'beard-full':
-      return (
-        <g>
-          <Cel fill={fill} base={base} o={1.8} sw={0.9}>
-            <path d="M34.8 46.4C34.8 60 41.2 68.8 50 69S65.2 60 65.2 46.4C63.8 51.6 61.6 54.4 58.6 55.4Q57 60.6 50 60.8Q43 60.6 41.4 55.4C38.4 54.4 36.2 51.6 34.8 46.4Z" />
-          </Cel>
-          {stache}
-        </g>
-      )
-    default:
-      return null
-  }
-}
 
-// ---------------------------------------------------------------- face: eyes, brows, mouth
-type Mouth = 'smirk' | 'smile' | 'flat'
-
-function EyeWhite({ x = 43, lid = 0 }: { x?: number; lid?: number }) {
-  return (
-    <g>
-      <path d={`M${x - 4.4} 45.8Q${x} ${42.2 + lid} ${x + 4.4} 45.6Q${x} 48.6 ${x - 4.4} 45.8Z`} fill="#F7F3F0" />
-    </g>
-  )
-}
-
-function Eyes({ item, skin, brow }: { item: Item; skin: string; brow: string }) {
-  const iris = '#3B2A22'
-  const pair = (left: ReactNode) => (
-    <g>
-      {left}
-      <g transform="matrix(-1 0 0 1 100 0)">{left}</g>
-    </g>
-  )
-  const brows = (angle = 0, lift = 0) =>
-    pair(
-      <path
-        d={`M38.2 ${41 - lift + angle}Q42.4 ${38.2 - lift} 47.2 ${39.4 - lift - angle}L47 ${41 - lift - angle}Q42.6 ${40.2 - lift} 38.4 ${42.2 - lift + angle}Z`}
-        fill={brow}
-        stroke={INK}
-        strokeWidth=".45"
-        strokeLinejoin="round"
-      />,
-    )
-  const lidLine = (y = 0) => <path d={`M38.4 ${45.9 + y}Q43 ${41.8 + y * 0.6} 47.6 ${45.5 + y}`} stroke={INK} strokeWidth="1.35" fill="none" strokeLinecap="round" />
-  const lower = <path d="M40 47.4Q43 48.6 46.2 47.2" stroke={shadeOf(skin)} strokeWidth=".7" fill="none" strokeLinecap="round" />
-  const glint = (
-    <g fill="#fff">
-      <circle cx="43.7" cy="44.8" r=".5" />
-      <circle cx="57.7" cy="44.8" r=".5" />
-    </g>
-  )
-  switch (item.id) {
-    case 'eyes-happy':
-      return (
-        <g>
-          {pair(
-            <g>
-              <path d="M39.2 46.6Q43 42.4 46.8 46.6" stroke={INK} strokeWidth="1.6" fill="none" strokeLinecap="round" />
-              <path d="M39.4 48.8Q43 50 46.6 48.6" stroke={shadeOf(skin)} strokeWidth=".7" fill="none" strokeLinecap="round" />
-            </g>,
-          )}
-          {brows(0, 1)}
-        </g>
-      )
-    case 'eyes-chill':
-      return (
-        <g>
-          {pair(
-            <g>
-              <EyeWhite />
-              <circle cx="43.3" cy="46" r="1.75" fill={iris} />
-              <circle cx="43.3" cy="46" r=".8" fill={INK} />
-              <path d="M38 46Q43 44.2 48 46V41.6H38Z" fill={skin} />
-              <path d="M38.4 45.9Q43 44.4 47.6 45.8" stroke={INK} strokeWidth="1.5" fill="none" strokeLinecap="round" />
-              {lower}
-            </g>,
-          )}
-          {brows(0.6, -0.4)}
-        </g>
-      )
-    case 'eyes-focus':
-      return (
-        <g>
-          {pair(
-            <g>
-              <EyeWhite lid={1.4} />
-              <circle cx="43.6" cy="45.8" r="1.7" fill={iris} />
-              <circle cx="43.6" cy="45.8" r=".8" fill={INK} />
-              {lidLine(0.3)}
-              {lower}
-            </g>,
-          )}
-          {glint}
-          {brows(-1.6, -0.6)}
-        </g>
-      )
-    case 'eyes-star': {
-      const c = item.c ?? '#F2CE83'
-      return (
-        <g>
-          {pair(
-            <g>
-              <EyeWhite />
-              <circle cx="43" cy="45.6" r="3" fill={c} opacity=".35" />
-              <path d="M43 43.2l.8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3Z" fill={c} stroke={INK} strokeWidth=".45" />
-              {lidLine()}
-              {lower}
-            </g>,
-          )}
-          {brows(0, 0.8)}
-        </g>
-      )
-    }
-    case 'eyes-neon': {
-      const c = item.c ?? '#F498C3'
-      return (
-        <g>
-          {pair(
-            <g>
-              <circle cx="43" cy="45.6" r="5.2" fill={c} opacity=".22" />
-              <EyeWhite />
-              <circle cx="43.2" cy="45.6" r="1.9" fill={c} />
-              <circle cx="43.2" cy="45.6" r=".75" fill="#fff" />
-              {lidLine()}
-            </g>,
-          )}
-          {brows(0.4, 0)}
-        </g>
-      )
-    }
-    default:
-      return (
-        <g>
-          {pair(
-            <g>
-              <EyeWhite />
-              <circle cx="43.2" cy="45.6" r="1.8" fill={iris} />
-              <circle cx="43.2" cy="45.6" r=".85" fill={INK} />
-              {lidLine()}
-              {lower}
-            </g>,
-          )}
-          {glint}
-          {brows()}
-        </g>
-      )
-  }
-}
-
-const MOUTH: Record<string, Mouth> = { 'eyes-happy': 'smile', 'eyes-star': 'smile', 'eyes-focus': 'flat' }
-
-function Mouth({ kind, skin }: { kind: Mouth; skin: string }) {
-  const lipShade = <path d="M47.4 61.2Q50 62.2 52.6 61.2" stroke={shadeOf(skin)} strokeWidth=".9" fill="none" strokeLinecap="round" />
-  if (kind === 'smile')
-    return (
-      <g>
-        <path d="M44.8 57.8Q50 59 55.2 57.6Q53.8 62.6 50 62.6Q46.2 62.6 44.8 57.8Z" fill="#5A2433" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
-        <path d="M45.6 58.2Q50 59.2 54.4 58.1L54 59.4Q50 60.2 46 59.4Z" fill="#F7F3F0" />
-        <path d="M47.4 61.4Q50 60.4 52.6 61.4Q50 62.4 47.4 61.4Z" fill="#E0707E" />
-      </g>
-    )
-  if (kind === 'flat')
-    return (
-      <g>
-        <path d="M46 58.8Q50 59.4 54 58.6" stroke={INK} strokeWidth="1.3" fill="none" strokeLinecap="round" />
-        {lipShade}
-      </g>
-    )
-  return (
-    <g>
-      <path d="M45.6 58.6Q49.4 60.4 54.8 57.6" stroke={INK} strokeWidth="1.3" fill="none" strokeLinecap="round" />
-      <path d="M54.4 57.2l.8.9" stroke={INK} strokeWidth=".8" strokeLinecap="round" />
-      {lipShade}
-    </g>
-  )
-}
-
-// ---------------------------------------------------------------- head items
+// ---------------------------------------------------------------- head items & glasses (head space)
 function Head({ item }: { item: Item }) {
   const { c = '#A18AFF', c2 } = item
   switch (item.id) {
@@ -1128,6 +870,510 @@ function Face({ item }: { item: Item }) {
 
 // ---------------------------------------------------------------- portrait
 /** view 'face' crops to the head – for thumbnails of hair, eyes, glasses … */
+
+// ---------------------------------------------------------------- face (head space)
+/** one expression = lids, brows and mouth together */
+interface Expr {
+  /** upper-lid midpoint (43.2 = wide open), per eye: [left, right] */
+  lid: [number, number]
+  /** lower-lid midpoint (47.8 = relaxed) */
+  low: [number, number]
+  /** brow offsets: [inner, outer] dy per eye; negative = up */
+  brow: [[number, number], [number, number]]
+  mouth: 'cool' | 'smile' | 'grin' | 'flat' | 'smirk' | 'frown'
+  closed?: 'right'
+}
+const EXPR: Record<string, Expr> = {
+  'eyes-classic': { lid: [44.1, 44.1], low: [47.5, 47.5], brow: [[0.3, 0], [0.3, 0]], mouth: 'cool' },
+  'eyes-happy': { lid: [43.5, 43.5], low: [46.5, 46.5], brow: [[-0.8, -0.5], [-0.8, -0.5]], mouth: 'grin' },
+  'eyes-chill': { lid: [45, 45], low: [47.6, 47.6], brow: [[0, 0.4], [0, 0.4]], mouth: 'smile' },
+  'eyes-focus': { lid: [44.4, 44.4], low: [47, 47], brow: [[1.4, -0.4], [1.4, -0.4]], mouth: 'flat' },
+  'eyes-smirk': { lid: [43.8, 44.2], low: [47.5, 47.2], brow: [[0.2, 0.2], [-1.2, -1.4]], mouth: 'smirk' },
+  'eyes-wink': { lid: [43.7, 47], low: [47.4, 47], brow: [[-0.4, -0.6], [0.6, 0.6]], mouth: 'smirk', closed: 'right' },
+  'eyes-boss': { lid: [44.8, 44.8], low: [47.3, 47.3], brow: [[1, 0.6], [0.2, -0.6]], mouth: 'frown' },
+  'eyes-star': { lid: [43.4, 43.4], low: [47.4, 47.4], brow: [[-0.6, -0.3], [-0.6, -0.3]], mouth: 'smile' },
+  'eyes-neon': { lid: [44.2, 44.2], low: [47.4, 47.4], brow: [[0.6, 0], [0.6, 0]], mouth: 'smirk' },
+}
+
+const EYE_Y = 45.6
+const q = (a: number, b: number, m: number) => 2 * m - (a + b) / 2 // quadratic control for a given midpoint
+
+function Eye({ cx, side, e, iris, iris2, skin, mk, star, neon, closed }: { cx: number; side: -1 | 1; e: Expr; iris: string; iris2?: string; skin: string; mk: string; star: boolean; neon: boolean; closed: boolean }) {
+  const id = useSvgId()
+  const n = side === -1 ? 0 : 1
+  const ix = cx - side * 3.7 // inner corner
+  const ox = cx + side * 3.9 // outer corner
+  const iy = 46
+  const oy = 45.2
+  const lid = e.lid[n]
+  const low = e.low[n]
+  const upper = `M${ix} ${iy}Q${cx + side * 0.2} ${q(iy, oy, lid)} ${ox} ${oy}`
+  const shape = `${upper}Q${cx - side * 0.2} ${q(iy, oy, low)} ${ix} ${iy}Z`
+  const liner = mk === 'mk-liner' || mk === 'mk-wing' || mk === 'mk-neon' || mk === 'mk-smokey' || mk === 'mk-glitter'
+  const lash = mk === 'mk-neon' ? (ITEM['mk-neon'].c as string) : INK
+  const flick = mk === 'mk-wing' ? `M${ox - side * 0.6} ${oy - 0.2}L${ox + side * 3.4} ${oy - 2.6}L${ox + side * 0.6} ${oy + 0.5}Z` : `M${ox - side * 0.8} ${oy}Q${ox + side * 0.6} ${oy - 0.3} ${ox + side * 1.5} ${oy - 1.2}`
+  if (closed) {
+    return (
+      <g>
+        <path d={`M${ix} ${iy}Q${cx} ${iy + 2.2} ${ox} ${oy}`} stroke={INK} strokeWidth="1.3" fill="none" strokeLinecap="round" />
+        <path d={`M${ox - side * 0.4} ${oy + 0.2}l${side * 1.4} -.4`} stroke={INK} strokeWidth=".9" strokeLinecap="round" />
+      </g>
+    )
+  }
+  return (
+    <g>
+      {mk === 'mk-smokey' && <path d={`M${ix - side * 0.4} ${iy}Q${cx} ${lid - 4.6} ${ox + side * 1.6} ${oy - 0.6}Q${cx} ${lid + 0.4} ${ix} ${iy}Z`} fill={ITEM['mk-smokey'].c} opacity=".75" />}
+      {mk === 'mk-glitter' && <path d={`M${ix} ${iy - 0.2}Q${cx} ${lid - 4} ${ox + side} ${oy - 0.4}Q${cx} ${lid} ${ix} ${iy}Z`} fill="#F2CE83" opacity=".55" />}
+      {/* lid crease */}
+      <path d={`M${ix + side * 0.6} ${iy - 1.9}Q${cx} ${Math.min(lid, 43.4) - 2.4} ${ox - side * 0.2} ${oy - 1.8}`} stroke={mix(skin, INK, 0.38)} strokeWidth=".55" fill="none" strokeLinecap="round" opacity=".8" />
+      <clipPath id={id}>
+        <path d={shape} />
+      </clipPath>
+      <path d={shape} fill="#EDE7E4" />
+      <g clipPath={`url(#${id})`}>
+        <circle cx={cx + side * 0.15} cy={EYE_Y} r="2.15" fill={n === 1 && iris2 ? iris2 : iris} />
+        <circle cx={cx + side * 0.15} cy={EYE_Y} r="2.15" fill="none" stroke={mix(n === 1 && iris2 ? iris2 : iris, INK, 0.55)} strokeWidth=".55" />
+        <circle cx={cx + side * 0.15} cy={EYE_Y + 0.7} r="1.3" fill={mix(n === 1 && iris2 ? iris2 : iris, '#FFFFFF', 0.3)} opacity=".5" />
+        <circle cx={cx + side * 0.15} cy={EYE_Y} r=".95" fill={INK} />
+        {/* the upper lid casts a shadow over the eyeball */}
+        <path d={`M${ix - 1} ${iy - 3}L${ox + 1} ${oy - 3}L${ox + 1} ${oy + 0.6}Q${cx} ${q(iy, oy, lid) + 1.9} ${ix - 1} ${iy + 0.6}Z`} fill={SHADOW_TINT} opacity=".28" />
+        {star ? (
+          <path d={`M${cx - 0.5} ${EYE_Y - 1.9}l.38 .95.98.08-.75.62.25.97-.86-.53-.86.53.25-.97-.75-.62.98-.08Z`} fill="#FFF6D8" />
+        ) : (
+          <circle cx={cx - 0.65} cy={EYE_Y - 0.75} r=".55" fill="#fff" />
+        )}
+      </g>
+      {neon && <circle cx={cx + side * 0.15} cy={EYE_Y} r="2.6" fill="none" stroke={iris} strokeWidth=".6" opacity=".7" style={{ filter: `drop-shadow(0 0 1.2px ${iris})` }} />}
+      {/* lash line */}
+      <path d={upper} stroke={lash} strokeWidth={liner ? 1.7 : 1.25} fill="none" strokeLinecap="round" />
+      {mk === 'mk-wing' ? <path d={flick} fill={INK} /> : <path d={flick} stroke={lash} strokeWidth={liner ? 1.2 : 0.9} fill="none" strokeLinecap="round" />}
+      <path d={`M${ix + side * 0.8} ${iy + 0.3}Q${cx} ${q(iy, oy, low) + 0.35} ${ox - side * 0.4} ${oy + 0.4}`} stroke={liner ? lash : mix(skin, INK, 0.45)} strokeWidth={liner ? 0.6 : 0.5} fill="none" strokeLinecap="round" opacity=".85" />
+      {/* under-eye */}
+      <path d={`M${ix + side * 0.4} ${iy + 1.9}Q${cx} ${low + 2.4} ${ox - side * 0.6} ${oy + 1.6}`} stroke={mix(skin, SHADOW_TINT, 0.3)} strokeWidth=".45" fill="none" strokeLinecap="round" opacity=".7" />
+      {e.mouth === 'grin' && <path d={`M${cx - side * 1.8} ${iy + 3}Q${cx} ${iy + 3.8} ${cx + side * 2.4} ${iy + 2.8}`} stroke={mix(skin, INK, 0.35)} strokeWidth=".5" fill="none" strokeLinecap="round" />}
+    </g>
+  )
+}
+
+const BROW: Record<string, { w: [number, number, number]; arch: number; flat?: boolean }> = {
+  'brow-natural': { w: [1.5, 1.25, 0.5], arch: 1.4 },
+  'brow-thick': { w: [2.2, 1.9, 0.9], arch: 1.2 },
+  'brow-thin': { w: [0.95, 0.75, 0.3], arch: 1.6 },
+  'brow-straight': { w: [1.6, 1.3, 0.6], arch: 0.4, flat: true },
+  'brow-arched': { w: [1.4, 1.1, 0.4], arch: 2.4 },
+  'brow-slit': { w: [1.6, 1.3, 0.5], arch: 1.4 },
+  'brow-double': { w: [1.6, 1.3, 0.5], arch: 1.4 },
+}
+function Brow({ cx, side, id, dy, color, skin }: { cx: number; side: -1 | 1; id: string; dy: [number, number]; color: string; skin: string }) {
+  const b = BROW[id] ?? BROW['brow-natural']
+  const ix = cx - side * 4.4
+  const px = cx + side * 1.2
+  const ox = cx + side * 5.4
+  const iy = 41.2 + dy[0]
+  const oy = 41.4 + dy[1]
+  const py = Math.min(iy, oy) - b.arch + (dy[0] + dy[1]) * 0.15
+  const [wi, wm, wo] = b.w
+  const d = `M${ix} ${iy}Q${px - side * 1.6} ${py - 0.3} ${px} ${py}Q${ox - side * 1.8} ${py + 0.1} ${ox} ${oy}L${ox - side * 0.2} ${oy + wo}Q${ox - side * 2} ${py + wm + 0.2} ${px} ${py + wm}Q${ix + side * 1.6} ${py + wi + 0.3} ${ix + side * 0.1} ${iy + wi}Z`
+  const cuts = id === 'brow-slit' ? [2.6] : id === 'brow-double' ? [1.9, 3.3] : []
+  return (
+    <g>
+      <path d={d} fill={color} stroke={mix(color, INK, 0.5)} strokeWidth=".3" strokeLinejoin="round" />
+      {cuts.map((c) => (
+        <path key={c} d={`M${cx + side * c - 0.2} ${py - 1.4}l${side * 0.5} ${wm + 2.6}`} stroke={skin} strokeWidth=".55" />
+      ))}
+    </g>
+  )
+}
+
+const NOSE: Record<string, { w: number; ty: number; hook?: number; up?: boolean; kink?: boolean }> = {
+  'nose-straight': { w: 2.7, ty: 53.4 },
+  'nose-small': { w: 2.2, ty: 52.4 },
+  'nose-wide': { w: 3.7, ty: 53.6 },
+  'nose-hook': { w: 2.7, ty: 54, hook: 1.5 },
+  'nose-button': { w: 2.5, ty: 52.2, up: true },
+  'nose-boxer': { w: 3.2, ty: 53.6, kink: true },
+}
+function Nose({ id, skin }: { id: string; skin: string }) {
+  const n = NOSE[id] ?? NOSE['nose-straight']
+  const { w, ty } = n
+  const sh = mix(skin, SHADOW_TINT, 0.38)
+  const ink = mix(skin, INK, 0.62)
+  const bridge = n.kink
+    ? `M51.4 44.6L52.4 47.6L51.4 49.4L${50 + w * 0.7} ${ty - 1.8}`
+    : `M51.4 44.6C${51.6 + (n.hook ?? 0)} ${47 + (n.hook ? 1 : 0)} ${50 + w * 0.6} ${ty - 3} ${50 + w * 0.75} ${ty - 1.6}`
+  return (
+    <g>
+      {/* shadow side of the nose and the shadow it casts */}
+      <path d={`${bridge}Q${50 + w + 0.6} ${ty - 0.4} ${50 + w * 0.6} ${ty + 0.5}L${50 + 0.4} ${ty + 0.8}C${51.2} ${ty - 2} ${51.6} ${47} ${50.8} 44.6Z`} fill={sh} opacity=".75" />
+      <path d={`M${50 - w * 0.5} ${ty + 1.2}Q${50.8} ${ty + 2.8} ${50 + w * 0.9} ${ty + 1.1}Q${50.6} ${ty + 1.6} ${50 - w * 0.5} ${ty + 1.2}Z`} fill={sh} opacity=".7" />
+      {/* bridge line on the light side */}
+      <path d={`M48.6 45.2Q48.4 ${ty - 4.6} 48.2 ${ty - 2.6}`} stroke={sh} strokeWidth=".45" fill="none" opacity=".5" strokeLinecap="round" />
+      {/* tip, wings and nostrils */}
+      <path
+        d={`M${50 - w} ${ty - 1.4}Q${50 - w - 0.6} ${ty + 0.4} ${50 - w * 0.42} ${ty + 0.5}Q50 ${ty + (n.up ? 0.4 : 1.3)} ${50 + w * 0.42} ${ty + 0.5}Q${50 + w + 0.6} ${ty + 0.4} ${50 + w} ${ty - 1.4}`}
+        stroke={ink}
+        strokeWidth=".75"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {(n.up || w > 3) && (
+        <g fill={mix(skin, INK, 0.7)} opacity=".75">
+          <ellipse cx={50 - w * 0.42} cy={ty + 0.1} rx=".75" ry=".42" />
+          <ellipse cx={50 + w * 0.42} cy={ty + 0.1} rx=".75" ry=".42" />
+        </g>
+      )}
+      <ellipse cx={49.2} cy={ty - 1.5} rx=".9" ry=".55" fill={lightOf(skin)} opacity=".55" />
+    </g>
+  )
+}
+
+const LIPS: Record<string, { m: number; up: number; lo: number }> = {
+  'lips-natural': { m: 4.5, up: 1.3, lo: 1.6 },
+  'lips-full': { m: 4.7, up: 1.9, lo: 2.4 },
+  'lips-thin': { m: 4.3, up: 0.8, lo: 1 },
+  'lips-wide': { m: 5.6, up: 1.3, lo: 1.7 },
+}
+const MOUTH_Y = 59
+function Mouth({ id, kind, skin, color, chrome }: { id: string; kind: Expr['mouth']; skin: string; color?: string; chrome?: boolean }) {
+  const L = LIPS[id] ?? LIPS['lips-natural']
+  const y = MOUTH_Y
+  const m = kind === 'grin' ? L.m + 0.6 : L.m
+  // mouth corners (left, right) and the dip of the line
+  const [cl, cr, dip] = {
+    cool: [0.1, -0.55, 0.25],
+    smile: [-0.9, -0.9, 0.7],
+    grin: [-1.3, -1.3, 0],
+    flat: [0.25, 0.25, 0],
+    smirk: [0.3, -1.4, 0.3],
+    frown: [0.55, 0.45, -0.15],
+  }[kind] as [number, number, number]
+  const lx = 50 - m
+  const rx = 50 + m
+  const ly = y + cl
+  const ry = y + cr
+  const lip = color ?? mix(skin, '#A2414F', 0.33)
+  const upperLip = mix(lip, INK, 0.18)
+  const line = `M${lx} ${ly}Q50 ${y + dip * 2} ${rx} ${ry}`
+  const upper = `M${lx} ${ly}C${50 - m * 0.55} ${y - L.up * 0.9} ${48.8} ${y - L.up - 0.3} 50 ${y - L.up + 0.35}C${51.2} ${y - L.up - 0.3} ${50 + m * 0.55} ${y - L.up * 0.9} ${rx} ${ry}Q50 ${y + dip * 2} ${lx} ${ly}Z`
+  const lowerY = y + (kind === 'grin' ? 3.6 : 0) + L.lo
+  const lower = `M${lx + 0.3} ${ly + 0.1}Q50 ${lowerY * 2 - y - (cl + cr) / 2 - L.lo * 0.2} ${rx - 0.3} ${ry + 0.1}Q50 ${y + dip * 2 + (kind === 'grin' ? 3.6 : 0)} ${lx + 0.3} ${ly + 0.1}Z`
+  return (
+    <g>
+      {/* shadow under the lower lip */}
+      <ellipse cx="50.6" cy={lowerY + 1.6} rx={m * 0.5} ry=".9" fill={mix(skin, SHADOW_TINT, 0.38)} opacity=".55" />
+      {kind === 'grin' && (
+        <g>
+          <path d={`M${lx} ${ly}Q50 ${y + 0.2} ${rx} ${ry}Q50 ${y + 7.4} ${lx} ${ly}Z`} fill="#3A1822" />
+          <path d={`M${lx + 0.8} ${ly + 0.2}Q50 ${y + 0.3} ${rx - 0.8} ${ry + 0.2}L${rx - 1.6} ${ry + 1.5}Q50 ${y + 2.4} ${lx + 1.6} ${ly + 1.5}Z`} fill="#F3EFEF" />
+        </g>
+      )}
+      <path d={lower} fill={chrome ? 'url(#chrome)' : lip} />
+      <path d={upper} fill={chrome ? 'url(#chrome)' : upperLip} />
+      <ellipse cx="49" cy={lowerY - 0.6} rx={m * 0.28} ry=".4" fill="#fff" opacity={chrome ? 0.8 : 0.28} />
+      <path d={kind === 'grin' ? `M${lx} ${ly}Q50 ${y + 0.4} ${rx} ${ry}` : line} stroke={mix(lip, INK, 0.6)} strokeWidth=".8" fill="none" strokeLinecap="round" />
+      {(kind === 'smirk' || kind === 'smile' || kind === 'grin') && <path d={`M${rx + 0.2} ${ry - 0.1}q.9-.4 1.1-1.3`} stroke={mix(skin, INK, 0.45)} strokeWidth=".55" fill="none" strokeLinecap="round" />}
+      {(kind === 'smile' || kind === 'grin') && <path d={`M${lx - 0.2} ${ly - 0.1}q-.9-.4-1.1-1.3`} stroke={mix(skin, INK, 0.45)} strokeWidth=".55" fill="none" strokeLinecap="round" />}
+    </g>
+  )
+}
+
+/** jaw area for beards: the face grown a little, below the cheek line, minus the mouth */
+function BeardShape({ f, id, fill, base, uid }: { f: FaceShape; id: string; fill: string; base: string; uid: string }) {
+  if (id === 'beard-none') return null
+  const mid = `${uid}${id.replace(/\W/g, '')}`
+  const head = headPath(f, 1.1)
+  const stache = `M44.4 57.9C45.4 55.4 48.4 55.4 50 56.4C51.6 55.4 54.6 55.4 55.6 57.9C54.4 58.6 52.6 57.6 50 57.8C47.4 57.6 45.6 58.6 44.4 57.9Z`
+  if (id === 'beard-moustache') {
+    return (
+      <Cel fill={fill} base={base} o={1.2} sw={0.5}>
+        <path d={stache} />
+      </Cel>
+    )
+  }
+  const region =
+    id === 'beard-goatee' ? (
+      <g>
+        <path d={stache} />
+        <path d={`M45.4 61.6Q50 60.4 54.6 61.6Q55 ${f.chinY - 1} 50 ${f.chinY + 1.6}Q45 ${f.chinY - 1} 45.4 61.6Z`} />
+      </g>
+    ) : (
+      <path d={head} />
+    )
+  const cut =
+    id === 'beard-goatee' ? null : (
+      <path d="M20 0H80V46C72 47 67 49.4 64.4 52.8C62 56.4 58 56.2 55.6 56.2Q50 54.4 44.4 56.2C42 56.2 38 56.4 35.6 52.8C33 49.4 28 47 20 46Z" fill="#000" />
+    )
+  const mouthHole = <ellipse cx="50" cy={MOUTH_Y + 0.6} rx="5" ry="1.9" fill="#000" />
+  const stubble = id === 'beard-stubble'
+  return (
+    <g>
+      <mask id={mid} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <g fill="#fff">{region}</g>
+        {cut}
+        {!stubble && id !== 'beard-goatee' && mouthHole}
+      </mask>
+      <g mask={`url(#${mid})`}>
+        {stubble ? (
+          <g>
+            <rect width="100" height="100" fill={base} opacity=".22" />
+            <rect width="100" height="100" fill={`url(#dots${uid})`} opacity=".55" />
+          </g>
+        ) : (
+          <g>
+            <rect width="100" height="100" fill={INK} />
+            <path d={id === 'beard-goatee' ? '' : headPath(f, 0.2)} fill={fill} />
+            {id === 'beard-goatee' && <rect width="100" height="100" fill={fill} />}
+            <path d="M40 60q1 3 .4 6M45 63q.6 3 0 5.6M55 63q-.6 3 0 5.6M60 60q-1 3-.4 6M37 55q1 2.6.6 5M63 55q-1 2.6-.6 5M42.4 64q.8 2.4.2 4.4M50 66.4v2.6M57.6 64q-.8 2.4-.2 4.4M39 52q.6 2 .2 3.6M61 52q-.6 2-.2 3.6" stroke={lightOf(base)} strokeWidth=".45" fill="none" opacity=".45" strokeLinecap="round" />
+          </g>
+        )}
+      </g>
+      {!stubble && (
+        <Cel fill={fill} base={base} o={1.2} sw={0.5}>
+          <path d={stache} />
+        </Cel>
+      )}
+    </g>
+  )
+}
+
+function Makeup({ id, skin }: { id: string; skin: string }) {
+  switch (id) {
+    case 'mk-blush':
+      return (
+        <g fill={ITEM['mk-blush'].c} opacity=".3">
+          <ellipse cx="39.4" cy="52" rx="3.6" ry="1.9" />
+          <ellipse cx="60.6" cy="52" rx="3.6" ry="1.9" />
+        </g>
+      )
+    case 'mk-glitter':
+      return (
+        <g fill="#FFF3C9">
+          {[[37.6, 49.6], [39.6, 50.8], [41.8, 49.9], [58.2, 49.9], [60.4, 50.8], [62.4, 49.6], [38.6, 42.4], [61.4, 42.4]].map(([x, y]) => (
+            <path key={`${x}${y}`} d={`M${x} ${y - 0.8}l.22.58.58.22-.58.22-.22.58-.22-.58-.58-.22.58-.22Z`} />
+          ))}
+        </g>
+      )
+    case 'mk-war':
+      return (
+        <g fill={INK} opacity=".88">
+          <path d="M35.8 50.4H45L44.4 52.2H36.2Z" />
+          <path d="M55 50.4H64.2L63.8 52.2H55.6Z" />
+        </g>
+      )
+    default:
+      return void skin
+  }
+}
+
+function Marks({ id, skin }: { id: string; skin: string }) {
+  const dark = mix(skin, '#5A2E1E', 0.55)
+  switch (id) {
+    case 'mark-freckles':
+      return (
+        <g fill={dark} opacity=".55">
+          {[[38, 51], [40, 52.6], [41.8, 51.2], [43.4, 52.4], [39.4, 54], [46.6, 50.6], [53.4, 50.6], [56.6, 52.4], [58.2, 51.2], [60, 52.6], [62, 51], [60.6, 54]].map(([x, y]) => (
+            <circle key={`${x}${y}`} cx={x} cy={y} r=".38" />
+          ))}
+        </g>
+      )
+    case 'mark-mole':
+      return <circle cx="55.6" cy="56.6" r=".6" fill={mix(skin, INK, 0.7)} />
+    case 'mark-plaster':
+      return (
+        <g transform="translate(60.4 51.6) rotate(-24)">
+          <rect x="-3.6" y="-1.3" width="7.2" height="2.6" rx="1.1" fill="#F2D6B8" stroke={INK} strokeWidth=".45" />
+          <rect x="-1.2" y="-1.3" width="2.4" height="2.6" fill="#E3BC98" />
+          <g fill="#C79F7C">
+            <circle cx="-2.4" cy="-.4" r=".2" />
+            <circle cx="-2.4" cy=".5" r=".2" />
+            <circle cx="2.4" cy="-.4" r=".2" />
+            <circle cx="2.4" cy=".5" r=".2" />
+          </g>
+        </g>
+      )
+    case 'mark-scar':
+      return (
+        <g stroke={mix(skin, '#9C4E4E', 0.5)} strokeLinecap="round" fill="none">
+          <path d="M37.4 50.2L42.6 56" strokeWidth=".9" />
+          <path d="M38.2 52.6l1.6-1.2M39.6 54.2l1.6-1.2M41 55.6l1.4-1" strokeWidth=".45" />
+        </g>
+      )
+    case 'mark-eyescar':
+      return (
+        <g stroke={mix(skin, '#9C4E4E', 0.45)} strokeLinecap="round" fill="none">
+          <path d="M57.2 37.8L59.4 50.4" strokeWidth=".85" />
+          <path d="M57.2 37.8L59.4 50.4" stroke={lightOf(skin)} strokeWidth=".3" />
+        </g>
+      )
+    case 'mark-tear':
+      return <path d="M38.4 49.4q-.9 1.4-.1 2.1t1-.4q-.1-.9-.9-1.7Z" fill={INK} opacity=".85" />
+    case 'mark-star':
+      return <path d="M64.4 44.6l.55 1.4 1.5.1-1.16.96.37 1.46-1.26-.8-1.26.8.37-1.46-1.16-.96 1.5-.1Z" fill={ITEM['mark-star'].c} stroke={INK} strokeWidth=".3" />
+    default:
+      return null
+  }
+}
+
+/** earrings hang from both lobes (head space) */
+function Earrings({ id, f }: { id: string; f: FaceShape }) {
+  const item = it(id)
+  const c = item.c ?? '#F2CE83'
+  const lobes = [-1, 1].map((s) => [50 + s * (f.cheek + 1.4), 52.9] as const)
+  const each = (fn: (x: number, y: number, s: number) => ReactNode) => lobes.map(([x, y], n) => <g key={n}>{fn(x, y, n === 0 ? -1 : 1)}</g>)
+  switch (id) {
+    case 'ear-stud':
+      return <g>{each((x, y) => <circle cx={x} cy={y} r=".85" fill={c} stroke={INK} strokeWidth=".35" />)}</g>
+    case 'ear-hoops':
+    case 'ear-gold': {
+      const r = id === 'ear-gold' ? 3.6 : 2.2
+      return (
+        <g>
+          {each((x, y) => (
+            <g>
+              <circle cx={x} cy={y + r} r={r} fill="none" stroke={INK} strokeWidth={id === 'ear-gold' ? 2.1 : 1.4} />
+              <circle cx={x} cy={y + r} r={r} fill="none" stroke={c} strokeWidth={id === 'ear-gold' ? 1.2 : 0.7} />
+            </g>
+          ))}
+        </g>
+      )
+    }
+    case 'ear-cross':
+      return <g>{each((x, y) => <path d={`M${x} ${y}v4.6M${x - 1.2} ${y + 1.6}h2.4`} stroke={c} strokeWidth=".7" style={{ paintOrder: 'stroke' }} />)}</g>
+    case 'ear-multi':
+      return (
+        <g>
+          {each((x, y, s) => (
+            <g>
+              <circle cx={x + s * 0.6} cy={y - 2.4} r=".6" fill={c} stroke={INK} strokeWidth=".3" />
+              <circle cx={x + s * 1.4} cy={y - 4.8} r=".6" fill={c} stroke={INK} strokeWidth=".3" />
+              <circle cx={x} cy={y + 1.2} r="1.2" fill="none" stroke={c} strokeWidth=".55" />
+            </g>
+          ))}
+        </g>
+      )
+    case 'ear-pearl':
+      return (
+        <g>
+          {each((x, y) => (
+            <g>
+              <path d={`M${x} ${y}v1.4`} stroke="#F2CE83" strokeWidth=".4" />
+              <circle cx={x} cy={y + 2.6} r="1.3" fill={c} stroke={INK} strokeWidth=".35" />
+              <circle cx={x - 0.4} cy={y + 2.2} r=".35" fill="#fff" />
+            </g>
+          ))}
+        </g>
+      )
+    case 'ear-feather':
+      return (
+        <g>
+          {each((x, y, s) => (
+            <g transform={`rotate(${s * 8} ${x} ${y})`}>
+              <path d={`M${x} ${y}v1`} stroke="#F2CE83" strokeWidth=".4" />
+              <path d={`M${x} ${y + 1}q1.8 3.4 0 8q-1.8-4.6 0-8Z`} fill={c} stroke={INK} strokeWidth=".35" />
+              <path d={`M${x} ${y + 1.6}v6.8`} stroke={mix(c, INK, 0.4)} strokeWidth=".3" />
+            </g>
+          ))}
+        </g>
+      )
+    case 'ear-diamond':
+      return (
+        <g>
+          {each((x, y) => (
+            <g>
+              <path d={`M${x} ${y - 1.4}l1.3 1.4-1.3 1.4-1.3-1.4Z`} fill={c} stroke={INK} strokeWidth=".35" />
+              <path d={`M${x + 1.6} ${y - 2}l.25.6.6.25-.6.25-.25.6-.25-.6-.6-.25.6-.25Z`} fill="#fff" />
+            </g>
+          ))}
+        </g>
+      )
+    default:
+      return null
+  }
+}
+
+/** neck & collarbone tattoos (portrait space, drawn on the neck before the top) */
+function Tattoo({ id }: { id: string }) {
+  const item = it(id)
+  const ink = '#2C2A44'
+  switch (id) {
+    case 'tat-dots':
+      return (
+        <g fill={ink} opacity=".8">
+          <circle cx="54.6" cy="61" r=".6" />
+          <circle cx="55.2" cy="63.4" r=".6" />
+          <circle cx="55.8" cy="65.8" r=".6" />
+        </g>
+      )
+    case 'tat-rose':
+      return (
+        <g transform="translate(54.4 65.4) rotate(-12)" opacity=".92">
+          <path d="M-2.6 3.4q-.8-2.6 1.2-3.6M-1.4 3.6q2.6-.6 3.4 1.6" stroke={ink} strokeWidth=".45" fill="none" />
+          <path d="M-3.4 2.8q.4-1.6 2-1.2q-.8 1.4-2 1.2ZM.4 4q1.4-1 2.4.2q-1.4 1-2.4-.2Z" fill="#3F7A55" stroke={ink} strokeWidth=".3" />
+          <circle r="2.4" fill={item.c} stroke={ink} strokeWidth=".45" />
+          <path d="M-1.2-.4q1.2-1.4 2.2 0q-.6 1.4-1.8.8M-.6.8q1 .6 1.8-.2" stroke={ink} strokeWidth=".35" fill="none" />
+        </g>
+      )
+    case 'tat-stars':
+      return (
+        <g fill="none" stroke={ink} strokeWidth=".45" opacity=".9">
+          {[[44.6, 66.6, 1.4], [45.6, 63, 1], [46.2, 60.2, 0.7]].map(([x, y, r]) => (
+            <path
+              key={y}
+              d={Array.from({ length: 5 }, (_, i) => {
+                const a = (-90 + i * 144) * (Math.PI / 180)
+                return `${i ? 'L' : 'M'}${(x + r * Math.cos(a)).toFixed(2)} ${(y + r * Math.sin(a)).toFixed(2)}`
+              }).join('') + 'Z'}
+              fill={y > 65 ? ink : 'none'}
+            />
+          ))}
+        </g>
+      )
+    case 'tat-script':
+      return (
+        <text x="55.4" y="66" fontSize="2.9" fill={ink} fontFamily="'Brush Script MT', 'Segoe Script', cursive" fontStyle="italic" transform="rotate(-80 55.4 66)" opacity=".9">
+          Loyal
+        </text>
+      )
+    case 'tat-wings':
+      return (
+        <g fill="none" stroke={ink} strokeWidth=".45" opacity=".9">
+          <path d="M49 66.6q-3-.4-5.4-3q2.4.6 3.6.2q-2-.8-3.2-2.8q2.6 1.2 4.6 1.2M51 66.6q3-.4 5.4-3q-2.4.6-3.6.2q2-.8 3.2-2.8q-2.6 1.2-4.6 1.2" />
+          <circle cx="50" cy="66.4" r=".8" fill={ink} />
+        </g>
+      )
+    case 'tat-tiger':
+      return (
+        <g fill={ink} opacity=".85">
+          <path d="M53.6 58.6q2.6 1 3.4 3.2q-2.2-1-3.6-.8ZM53.4 62.6q2.8.8 3.8 3q-2.4-.8-3.8-.6ZM53.6 66.6q2.6.6 3.8 2.6q-2.4-.6-3.8-.4Z" />
+          <path d="M55.6 60.8l.9-.4M55.8 64.8l.9-.4" stroke={item.c} strokeWidth=".6" />
+        </g>
+      )
+    case 'tat-dragon':
+      return (
+        <g fill="none" opacity=".92">
+          <path d="M44.4 70q-1.6-3.6.6-6.4q2-2.4.4-5.6" stroke={ink} strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M44.4 70q-1.6-3.6.6-6.4q2-2.4.4-5.6" stroke={item.c} strokeWidth=".8" strokeLinecap="round" />
+          <path d="M44.2 66.8l-1-.4M45.6 63l-.9-.8M45.8 60.4l1-.3" stroke={ink} strokeWidth=".4" />
+          <path d="M45.4 58q-.2-1.6 1.2-2.2l-.2 1.2 1.2.2Z" fill={item.c} stroke={ink} strokeWidth=".35" />
+        </g>
+      )
+    case 'tat-crew':
+      return (
+        <g transform="translate(55.4 64.6) rotate(8)">
+          <path d="M0-2.4l2.1 1.2v2.4L0 2.4l-2.1-1.2v-2.4Z" fill="none" stroke={item.c} strokeWidth=".55" />
+          <text y=".9" fontSize="2.2" textAnchor="middle" fill={item.c} fontFamily="Anton, Impact, sans-serif">
+            SQ
+          </text>
+        </g>
+      )
+    default:
+      return null
+  }
+}
+
+// ---------------------------------------------------------------- portrait
+/** view 'face' crops to the head – for thumbnails of hair, eyes, glasses … */
 export function AvatarArt({ config, className, view = 'full' }: { config: AvatarConfig | unknown; className?: string; view?: 'full' | 'face' }) {
   const uid = useSvgId()
   const a = normalizeAvatar(config)
@@ -1137,14 +1383,22 @@ export function AvatarArt({ config, className, view = 'full' }: { config: Avatar
   const hairBase = hc.c ?? '#1B1922'
   const hairFill = hc.c2 ? `url(#hc${uid})` : hairBase
   const hair = HAIR[a.hair] ?? {}
-  const brow = a.hair === 'hair-none' ? mix(skin, INK, 0.55) : mix(hairBase, INK, 0.3)
+  const f = FACE[a.faceShape] ?? FACE['shape-oval']
+  const build = BUILD[a.build] ?? BUILD['build-normal']
+  const e = EXPR[a.eyes] ?? EXPR['eyes-classic']
+  const eyeItem = it(a.eyeColor)
+  const iris = a.eyes === 'eyes-neon' ? '#F498C3' : (eyeItem.c ?? '#6B4128')
+  const browColor = a.hair === 'hair-none' || a.hair === 'hair-buzz' ? mix(hairBase === '#E9E6EF' ? '#8C8494' : hairBase, skin, 0.25) : mix(hairBase, INK, 0.25)
   const rim = RIM[a.scene] ?? '#F498C3'
-  const shine = hair.shine && (
-    <path d={hair.shine} stroke={lightOf(hairBase)} strokeWidth="1.1" fill="none" strokeLinecap="round" opacity=".75" />
-  )
+  const head = headPath(f)
+  /** chin in portrait space */
+  const chin = 19.2 + 0.9 * (f.chinY - 21.5)
+  const lips = a.makeup === 'mk-red' || a.makeup === 'mk-berry' ? it(a.makeup).c : undefined
+  const shine = hair.shine && <path d={hair.shine} stroke={lightOf(hairBase)} strokeWidth="1" fill="none" strokeLinecap="round" opacity=".7" />
+  const char = `char${uid}`
   return (
     <Light.Provider value={{ rim }}>
-      <svg viewBox={view === 'face' ? '20 6 60 60' : '0 0 100 100'} className={className} role="img" aria-label="Charakter">
+      <svg viewBox={view === 'face' ? '23 11 54 54' : '0 0 100 100'} className={className} role="img" aria-label="Charakter">
         <defs>
           {hc.c2 && (
             <linearGradient id={`hc${uid}`} x1="0" y1="0" x2="1" y2="1">
@@ -1152,64 +1406,135 @@ export function AvatarArt({ config, className, view = 'full' }: { config: Avatar
               <stop offset="1" stopColor={hc.c2} />
             </linearGradient>
           )}
+          <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#F3F6FF" />
+            <stop offset=".5" stopColor="#8E98B2" />
+            <stop offset="1" stopColor="#DDE3F2" />
+          </linearGradient>
+          <pattern id={`dots${uid}`} width="1.1" height="1.1" patternUnits="userSpaceOnUse">
+            <circle cx=".55" cy=".55" r=".22" fill={mix(hairBase, INK, 0.3)} />
+          </pattern>
           <mask id={`head${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-            <path d={HEAD} fill="#fff" />
+            <path d={head} fill="#fff" />
           </mask>
+          <clipPath id={`term${uid}`}>
+            <path d={TERMINATOR} />
+          </clipPath>
+          <clipPath id={`band${uid}`}>
+            <path d={TERMINATOR} transform="translate(-2.6 0)" />
+          </clipPath>
+          <pattern id={`ht${uid}`} width="1.3" height="1.3" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+            <circle cx=".65" cy=".65" r=".34" fill="#fff" />
+          </pattern>
+          <mask id={`htm${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+            <rect width="100" height="100" fill={`url(#ht${uid})`} />
+          </mask>
+          {/* the whole figure as one flat colour – for the shadow and the light edges */}
+          <filter id={`shade${uid}`} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+            <feFlood floodColor="#7262B4" />
+            <feComposite in2="SourceAlpha" operator="in" />
+          </filter>
+          <filter id={`rim${uid}`} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+            <feOffset in="SourceAlpha" dx="-1.5" dy=".4" result="o" />
+            <feComposite in="SourceAlpha" in2="o" operator="out" result="edge" />
+            <feFlood floodColor={rim} />
+            <feComposite in2="edge" operator="in" />
+          </filter>
         </defs>
         <Scene item={it(a.scene)} uid={uid} />
 
-        {hair.back && (
-          <Cel fill={hairFill} base={hairBase} o={2.6}>
-            {hair.back}
-          </Cel>
-        )}
-
-        {/* neck, with the jaw's shadow */}
-        <Cel fill={skin} o={2}>
-          <path d={NECK} />
-        </Cel>
-        <path d="M43.2 56Q50 68 56.8 56V64Q50 71 43.2 64Z" fill={skinShade} opacity=".85" />
-
-        <Top item={it(a.top)} skin={skin} />
-        <Neck item={it(a.neck)} />
-
-        {/* head */}
-        <Cel fill={skin} o={1.6}>
-          <path d={EAR_L} />
-          <path d={EAR_R} />
-        </Cel>
-        <path d="M33.4 45.4Q32 47 33.6 49.2M66.6 45.4Q68 47 66.4 49.2" stroke={skinShade} strokeWidth=".8" fill="none" strokeLinecap="round" />
-        <Cel fill={skin} o={2.6}>
-          <path d={HEAD} />
-        </Cel>
-        {hair.shaved && <path d="M34.8 41C34.4 27.6 41.6 21.6 50 21.6S65.6 27.6 65.2 41C63 33.6 58 30 50 30S37 33.6 34.8 41Z" fill={hairBase} opacity=".32" />}
-        {/* the hair casts a shadow onto the forehead */}
-        {hair.front && (
-          <g mask={`url(#head${uid})`}>
-            <g fill={skinShade} transform="translate(1.4 2)">
-              {hair.front}
+        <g id={char}>
+          {hair.back && (
+            <g transform={HEAD_T}>
+              <Cel fill={hairFill} base={hairBase} o={2.6}>
+                {hair.back}
+              </Cel>
+              {hair.backShine && <path d={hair.backShine} stroke={mix(hairBase, INK, 0.45)} strokeWidth=".5" fill="none" strokeLinecap="round" />}
             </g>
-          </g>
-        )}
-        <g fill="#F07A8A" opacity=".16">
-          <ellipse cx="39" cy="52.6" rx="3.2" ry="1.7" />
-          <ellipse cx="61" cy="52.6" rx="3.2" ry="1.7" />
-        </g>
-        <Beard id={a.beard} fill={hairFill} base={hairBase} />
-        {/* nose */}
-        <path d="M50.8 46.8C50.8 49.6 53 51.4 52.2 53.2Q51 54.4 48.8 53.6" stroke={skinShade} strokeWidth="1.1" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M51.6 50.6Q53 52.4 52.4 53.4L51 53.8Z" fill={skinShade} opacity=".6" />
-        <Eyes item={it(a.eyes)} skin={skin} brow={brow} />
-        <Mouth kind={MOUTH[a.eyes] ?? 'smirk'} skin={skin} />
+          )}
 
-        {hair.front && (
-          <Cel fill={hairFill} base={hairBase} o={1.8}>
-            {hair.front}
-          </Cel>
-        )}
-        {shine}
-        <Head item={it(a.head)} />
-        <Face item={it(a.face)} />
+          {/* neck with the jaw's shadow, and its tattoo */}
+          <g transform={scaleX(build.neck)}>
+            <Cel fill={skin} o={2}>
+              <path d={NECK} />
+            </Cel>
+            <path d={`M43 53Q50 ${chin + 1} 57 53V${chin - 1}Q50 ${chin + 6} 43 ${chin - 1}Z`} fill={skinShade} opacity=".9" />
+            <path d="M48.6 66.6Q50 68.2 51.4 66.6" stroke={skinShade} strokeWidth=".5" fill="none" />
+          </g>
+          <Tattoo id={a.tattoo} />
+
+          <g transform={scaleX(build.sx)}>
+            <Top item={it(a.top)} skin={skin} />
+            <Neck item={it(a.neck)} />
+          </g>
+
+          <g transform={HEAD_T}>
+            {/* ears */}
+            <Cel fill={skin} o={1.4}>
+              <path d={earPath(f, -1)} />
+              <path d={earPath(f, 1)} />
+            </Cel>
+            <path d={`M${50 - f.cheek - 1.4} 45.4Q${50 - f.cheek - 2.8} 47.6 ${50 - f.cheek - 1.2} 50M${50 + f.cheek + 1.4} 45.4Q${50 + f.cheek + 2.8} 47.6 ${50 + f.cheek + 1.2} 50`} stroke={skinShade} strokeWidth=".7" fill="none" strokeLinecap="round" />
+
+            <Cel fill={skin} o={1.6} sw={1}>
+              <path d={head} />
+            </Cel>
+            <g mask={`url(#head${uid})`}>
+              {/* modelling: temples, eye sockets, cheekbones, chin */}
+              <g fill={skinShade}>
+                <path d={`M${50 + f.cheek - 3.6} 40C${50 + f.cheek - 1} 46 ${50 + f.cheek - 2.6} 51 ${50 + f.jaw - 2.8} 56.4C${50 + f.jaw} 56 ${50 + f.cheek + 2} 49 ${50 + f.cheek + 2} 42Z`} opacity=".5" />
+                <path d={`M${50 - f.cheek + 3.4} 51.6Q${50 - f.cheek + 6} 55.6 ${50 - f.jaw + 4.4} 58Q${50 - f.cheek + 3} 56.4 ${50 - f.cheek + 1.2} 51.6Z`} opacity=".35" />
+                <ellipse cx="43" cy="44.4" rx="4.8" ry="2.6" opacity=".22" />
+                <ellipse cx="57" cy="44.4" rx="4.8" ry="2.6" opacity=".22" />
+                <path d={`M46.4 ${f.chinY - 3.8}Q50 ${f.chinY - 2.6} 53.6 ${f.chinY - 3.8}Q50 ${f.chinY - 1.6} 46.4 ${f.chinY - 3.8}Z`} opacity=".35" />
+              </g>
+              <path d={`M38.2 50.6Q41 49 44.2 49.8`} stroke={lightOf(skin)} strokeWidth="1" fill="none" opacity=".35" strokeLinecap="round" />
+              {f.corner && <path d={`M50 ${f.chinY - 2.6}v1.6`} stroke={skinShade} strokeWidth=".5" opacity=".8" />}
+              {hair.shaved && <path d="M34.8 41C34.4 27.6 41.6 21.6 50 21.6S65.6 27.6 65.2 41C63 33.6 58 30 50 30S37 33.6 34.8 41Z" fill={hairBase} opacity=".32" />}
+              {hair.shaved && <path d="M34.8 41C34.4 27.6 41.6 21.6 50 21.6S65.6 27.6 65.2 41C63 33.6 58 30 50 30S37 33.6 34.8 41Z" fill={`url(#dots${uid})`} opacity=".5" />}
+              {/* the hair casts a shadow onto the forehead */}
+              {hair.front && (
+                <g fill={skinShade} transform="translate(1.2 1.8)" opacity=".85">
+                  {hair.front}
+                </g>
+              )}
+              <Makeup id={a.makeup} skin={skin} />
+              <Marks id={a.marks} skin={skin} />
+            </g>
+
+            <Nose id={a.nose} skin={skin} />
+            <Mouth id={a.lips} kind={e.mouth} skin={skin} color={lips} chrome={a.makeup === 'mk-chrome'} />
+            <BeardShape f={f} id={a.beard} fill={hairFill} base={hairBase} uid={uid} />
+            <Eye cx={43} side={-1} e={e} iris={iris} iris2={eyeItem.c2} skin={skin} mk={a.makeup} star={a.eyes === 'eyes-star'} neon={a.eyes === 'eyes-neon'} closed={false} />
+            <Eye cx={57} side={1} e={e} iris={iris} iris2={eyeItem.c2} skin={skin} mk={a.makeup} star={a.eyes === 'eyes-star'} neon={a.eyes === 'eyes-neon'} closed={e.closed === 'right'} />
+            <Brow cx={43} side={-1} id={a.brows} dy={e.brow[0]} color={browColor} skin={skin} />
+            <Brow cx={57} side={1} id={a.brows} dy={e.brow[1]} color={browColor} skin={skin} />
+            {a.marks === 'mark-eyescar' && <Marks id="mark-eyescar" skin={skin} />}
+
+            {hair.front && (
+              <Cel fill={hairFill} base={hairBase} o={1.8}>
+                {hair.front}
+              </Cel>
+            )}
+            {shine}
+            <Earrings id={a.ear} f={f} />
+            <Head item={it(a.head)} />
+            <Face item={it(a.face)} />
+          </g>
+        </g>
+
+        {/* lighting: violet shadow (with a halftone edge) over the right side, neon rim light on its outline */}
+        <g clipPath={`url(#band${uid})`} style={{ mixBlendMode: 'multiply' }}>
+          <g mask={`url(#htm${uid})`}>
+            <use href={`#${char}`} filter={`url(#shade${uid})`} />
+          </g>
+        </g>
+        <g clipPath={`url(#term${uid})`} style={{ mixBlendMode: 'multiply' }}>
+          <use href={`#${char}`} filter={`url(#shade${uid})`} />
+        </g>
+        <g clipPath={`url(#term${uid})`}>
+          <use href={`#${char}`} filter={`url(#rim${uid})`} />
+        </g>
       </svg>
     </Light.Provider>
   )

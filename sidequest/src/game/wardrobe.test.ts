@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import sql from '../../supabase/migrations/20261210000000_wardrobe.sql?raw'
-import { canWear, DEFAULT_AVATAR, ITEM, ITEMS, isFree, lockReason, normalizeAvatar, randomAvatar, SLOTS, STORES } from './wardrobe'
+import sql from '../../supabase/migrations/20261211000000_creator_v2.sql?raw'
+import { BODY_SLOTS, canWear, DEFAULT_AVATAR, ITEM, ITEMS, isFree, lockReason, normalizeAvatar, randomAvatar, SLOTS, STORES } from './wardrobe'
 
 const P0 = { level: 1, missions: 0, duo: 0 }
 
@@ -9,7 +9,8 @@ describe('catalog', () => {
     expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length)
     for (const s of SLOTS) {
       expect(ITEMS.some((i) => i.slot === s && isFree(i))).toBe(true)
-      expect(STORES.some((st) => st.slots.includes(s)) || s === 'skin').toBe(true)
+      expect(STORES.some((st) => st.slots.includes(s)) || BODY_SLOTS.includes(s)).toBe(true)
+      if (BODY_SLOTS.includes(s)) expect(ITEMS.filter((i) => i.slot === s).every((i) => i.price === 0)).toBe(true)
     }
   })
   it('default and random avatars only use free items', () => {

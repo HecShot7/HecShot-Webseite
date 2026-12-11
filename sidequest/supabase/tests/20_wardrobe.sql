@@ -25,6 +25,13 @@ select t.fails($$update public.profiles set avatar = avatar || '{"top":"top-gold
 select t.fails($$update public.profiles set avatar = avatar || '{"top":"hair-afro"}' where id = t.v('d')$$, 'Unbekanntes Item');
 select t.fails($$update public.profiles set avatar = '{"skin":"skin-1"}' where id = t.v('d')$$, 'Ungültiger Charakter');
 select t.fails($$update public.profiles set avatar = avatar || '{"cape":"x"}' where id = t.v('d')$$, 'Ungültiger Charakter');
+-- creator 2.0: new slots, old ten-slot avatars are completed with defaults
+select t.ok((select avatar->>'faceShape' from public.profiles where id = t.v('d')) = 'shape-oval', 'new players get the new slots');
+update public.profiles set avatar = avatar || '{"nose":"nose-hook","eyeColor":"eye-green","tattoo":"tat-dots"}' where id = t.v('d');
+select t.ok((select avatar->>'eyeColor' from public.profiles where id = t.v('d')) = 'eye-green', 'free new-slot items can be worn');
+select t.fails($$update public.profiles set avatar = avatar || '{"tattoo":"tat-dragon"}' where id = t.v('d')$$, 'gehört dir noch nicht');
+update public.profiles set avatar = avatar - array['faceShape','build','eyeColor','brows','nose','lips','makeup','marks','tattoo','ear'] where id = t.v('d');
+select t.ok((select avatar->>'nose' from public.profiles where id = t.v('d')) = 'nose-straight', 'ten-slot avatars from old clients are completed');
 
 -- cannot write ownership or credits directly
 select t.fails($$insert into public.player_items (user_id, item_id, price_paid) values (t.v('d'), 'top-gold', 0)$$, 'permission denied');
