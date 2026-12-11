@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useGame } from './lib/store'
 import { navigate, useRoute } from './lib/router'
+import { prefs } from './lib/prefs'
 import { Auth, Boot, Loading } from './screens/Boot'
 import { Onboarding } from './screens/Onboarding'
 import { World } from './screens/World'
@@ -65,7 +66,7 @@ function Shell() {
 
   // normalise unknown routes
   useEffect(() => {
-    if (!head) navigate('world', { replace: true })
+    if (!head) navigate(prefs().startScreen, { replace: true })
   }, [head])
 
   // remember which tab was underneath an overlay

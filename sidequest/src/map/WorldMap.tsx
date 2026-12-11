@@ -26,6 +26,7 @@ if (BUNDLED) {
   })
 }
 import { iconSvg } from '../components/Icon'
+import { prefs, usePrefs } from '../lib/prefs'
 import type { Pos } from '../lib/geo'
 
 export interface MapPoint {
@@ -113,6 +114,25 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
   cb.current = props
   const [failed, setFailed] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const p = usePrefs()
+
+  // device preferences: perspective, rotation, labels, 3D buildings
+  useEffect(() => {
+    const m = map.current
+    if (!m || !loaded) return
+    if (p.mapRotate) {
+      m.dragRotate.enable()
+      m.touchZoomRotate.enableRotation()
+    } else {
+      m.dragRotate.disable()
+      m.touchZoomRotate.disableRotation()
+      if (m.getBearing() !== 0) m.easeTo({ bearing: 0 })
+    }
+    if (!cb.current.flat) m.easeTo({ pitch: p.mapPitch ? 38 : 0 })
+    const vis = (ids: string[], on: boolean) => ids.forEach((id) => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'))
+    vis(['road-name', 'water-name', 'place-minor', 'place-city'], p.mapLabels)
+    vis(['building'], p.mapBuildings)
+  }, [loaded, p.mapRotate, p.mapPitch, p.mapLabels, p.mapBuildings])
 
   useImperativeHandle(ref, () => ({
     flyTo(lat, lng, zoom) {
@@ -142,10 +162,10 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
         style: viceStyle(),
         center: [init.lng, init.lat],
         zoom: init.zoom,
-        pitch: cb.current.flat ? 0 : 38,
+        pitch: cb.current.flat || !prefs().mapPitch ? 0 : 38,
         maxPitch: 60,
         attributionControl: { compact: true },
-        dragRotate: true,
+        dragRotate: prefs().mapRotate,
         fadeDuration: 200,
       })
     } catch (e) {
@@ -338,5 +358,5 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
       </div>
     )
   }
-  return <div ref={el} className="absolute inset-0" aria-label="Weltkarte" role="application" />
+  return <div ref={el} className="absolute inset-0" style={p.mapBrightness !== 1 ? { filter: `brightness(${p.mapBrightness})` } : undefined} aria-label="Weltkarte" role="application" />
 })

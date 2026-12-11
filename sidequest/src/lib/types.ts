@@ -231,6 +231,10 @@ export interface UserSettings {
   quietEnd: string | null
   timezone: string
   reducedMotion: boolean
+  /** others can find you with your player code */
+  discoverable: boolean
+  /** your crew can send you missions */
+  acceptMissions: boolean
 }
 
 export interface Snapshot {

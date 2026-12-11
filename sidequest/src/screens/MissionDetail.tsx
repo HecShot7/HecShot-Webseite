@@ -11,6 +11,7 @@ import { currentPosition, navLinks } from '../lib/geo'
 import { distanceM } from '../game/rules'
 import type { Assignment, Mission } from '../lib/types'
 import { sfx } from '../lib/sfx'
+import { prefs } from '../lib/prefs'
 
 export function MissionDetail({ id }: { id: string }) {
   const s = useSnap()
@@ -252,7 +253,7 @@ export function MissionDetail({ id }: { id: string }) {
                 Start
               </button>
             )}
-            <button className="btn btn-primary flex-1 !py-4" onClick={() => setSheet('complete')}>
+            <button className="btn btn-primary flex-1 !py-4" onClick={async () => (!prefs().confirmComplete || (await confirm.ask('Mission abschließen?', 'Hast du wirklich alles erledigt?', 'Ja, abschließen'))) && setSheet('complete')}>
               {m.completionMethod === 'gps' ? (
                 <>
                   <Icon name="gps" size={18} /> Check-in

@@ -309,3 +309,21 @@
     padding-left: 112px !important;
   }
 }
+
+/* ---------- device preferences (src/lib/prefs.ts) ---------- */
+.hi-contrast {
+  --color-mute: #d6cfe0;
+}
+.hi-contrast .panel,
+.hi-contrast .glass {
+  border-color: rgb(243 239 239 / 0.22);
+}
+.no-glow * {
+  text-shadow: none !important;
+}
+.no-glow .glow-pink {
+  box-shadow: none !important;
+}
+.no-atmo .haze {
+  background: var(--color-midnight) !important;
+}

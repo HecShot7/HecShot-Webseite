@@ -9,6 +9,7 @@ import { DIFFICULTY_LABEL, SKILL_LABEL } from '../game/config'
 import { baseRewards, difficultyIndex } from '../game/rules'
 import type { CompletionMethod } from '../lib/types'
 import { sfx } from '../lib/sfx'
+import { prefs } from '../lib/prefs'
 
 export interface BoardPlace {
   lat: number
@@ -26,7 +27,7 @@ export function Board({ cat }: { cat?: string }) {
   const [filter, setFilter] = useState<BoardCat | 'all'>((BOARD_CATS as string[]).includes(cat ?? '') ? (cat as BoardCat) : 'all')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<Activity | null>(null)
-  const [who, setWho] = useState<'all' | 'solo' | 'duo'>('all')
+  const [who, setWho] = useState<'all' | 'solo' | 'duo'>(() => (prefs().boardSolo ? 'solo' : 'all'))
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()

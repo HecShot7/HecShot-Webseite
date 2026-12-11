@@ -9,6 +9,7 @@ import { localDate, questState } from '../game/rules'
 import { DIFFICULTIES, DIFFICULTY_LABEL, SKILLS, SKILL_LABEL, type Difficulty, type SkillKey } from '../game/config'
 import type { QuestFrequency, RecurringQuest } from '../lib/types'
 import { sfx } from '../lib/sfx'
+import { usePrefs } from '../lib/prefs'
 import { QUEST_IDEAS, type QuestIdea } from '../game/activities'
 
 type Tab = 'active' | 'daily' | 'sent' | 'log'
@@ -190,6 +191,7 @@ function DailyTab() {
       }),
     )
   }, [s])
+  const showCaps = usePrefs().showCaps
 
   return (
     <div className="space-y-6">
@@ -202,15 +204,19 @@ function DailyTab() {
               <span className="text-mute">/{quests.length}</span>
             </div>
           </div>
-          <div className="text-right">
+          {showCaps && <div className="text-right">
             <div className="label">Eigene XP heute</div>
             <div className="font-cond text-lg font-bold text-gold">
               {s.selfXpToday} / {cap}
             </div>
-          </div>
+          </div>}
         </div>
-        <Bar value={s.selfXpToday / cap} className="mt-3" />
-        <p className="mt-2 text-xs text-mute">Tageslimit für selbst erstellte Aufgaben – damit XP etwas bedeuten. Ruhetage kosten nichts.</p>
+        {showCaps && (
+          <>
+            <Bar value={s.selfXpToday / cap} className="mt-3" />
+            <p className="mt-2 text-xs text-mute">Tageslimit für selbst erstellte Aufgaben – damit XP etwas bedeuten. Ruhetage kosten nichts.</p>
+          </>
+        )}
       </div>
 
       <section>

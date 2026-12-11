@@ -1,7 +1,14 @@
+import { prefs } from './prefs'
+
 const nf = new Intl.NumberFormat('de-DE')
 export const num = (n: number) => nf.format(n)
 
 export function distance(m: number) {
+  if (prefs().units === 'mi') {
+    const ft = m * 3.28084
+    if (ft < 1000) return `${Math.round(ft / 10) * 10} ft`
+    return `${(m / 1609.344).toFixed(m < 16093 ? 1 : 0).replace('.', ',')} mi`
+  }
   if (m < 1000) return `${Math.round(m)} m`
   return `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',')} km`
 }
@@ -16,11 +23,11 @@ export function timeAgo(iso: string) {
 }
 
 export function clock(iso: string) {
-  return new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString(prefs().clock24 ? 'de-DE' : 'en-US', { hour: '2-digit', minute: '2-digit', hour12: !prefs().clock24 })
 }
 
 export function dateTime(iso: string) {
-  return new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: !prefs().clock24 })
 }
 
 export function until(iso: string) {

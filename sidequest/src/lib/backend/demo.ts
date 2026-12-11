@@ -88,6 +88,8 @@ const defaultSettings = (): UserSettings => ({
   quietEnd: null,
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin',
   reducedMotion: false,
+  discoverable: true,
+  acceptMissions: true,
 })
 
 function emptyDb(): DB {
@@ -640,6 +642,8 @@ export class DemoBackend implements Backend {
       if (recipients.length === 0) throw new GameError('Mindestens ein Empfänger erforderlich')
       if (recipients.length > 8) throw new GameError('Maximal 8 Empfänger')
       if (!recipients.every((r) => this.isConnected(db, me, r))) throw new GameError('Empfänger ist nicht mit dir verbunden')
+      const closed = recipients.find((r) => r !== me && db.settings[r]?.acceptMissions === false)
+      if (closed) throw new GameError(`${this.name(db, closed)} nimmt gerade keine Missionen an`)
       if (!DIFFICULTIES.includes(input.difficulty)) throw new GameError('Ungültige Schwierigkeit')
       const selfOnly = recipients.length === 1 && recipients[0] === me
       if (selfOnly && difficultyIndex(input.difficulty) > difficultyIndex(c.caps.maxSelfDifficulty)) {
@@ -963,6 +967,8 @@ export class DemoBackend implements Backend {
       const target = Object.values(db.profiles).find((p) => p.inviteCode === code.trim().toUpperCase())
       if (!target || target.id === me) throw new GameError('Code ungültig')
       const existing = this.connectionBetween(db, me, target.id)
+      // hidden players answer exactly like an unknown code
+      if (!existing && db.settings[target.id]?.discoverable === false) throw new GameError('Code ungültig')
       if (existing) {
         if (existing.status === 'blocked') throw new GameError('Code ungültig')
         if (existing.status === 'accepted') throw new GameError('Ihr seid bereits verbunden')

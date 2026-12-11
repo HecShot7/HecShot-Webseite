@@ -14,6 +14,7 @@ import { sfx } from '../lib/sfx'
 import { DEMO_SPOTS, fetchSpots, type Spot } from '../lib/spots'
 import { SPOT, activitiesForSpot, type Activity } from '../game/activities'
 import { ActivitySheet } from './Board'
+import { prefs } from '../lib/prefs'
 
 const PLACE_STYLE: Record<SavedLocationKind, { color: string; icon: string; label: string }> = {
   favorite: { color: '#F2CE83', icon: 'star', label: 'Lieblingsort' },
@@ -143,6 +144,16 @@ export function World({ visible }: { visible: boolean }) {
     if (pos) mapRef.current?.flyTo(pos.lat, pos.lng, 15.5)
     else toast({ title: geoError ?? 'Suche GPS-Signal …', tone: geoError ? 'error' : 'info' })
   }
+
+  // optional: load hotspots once when the map is first shown (device preference)
+  const autoSpots = useRef(false)
+  useEffect(() => {
+    if (!visible || autoSpots.current || !prefs().autoHotspots) return
+    autoSpots.current = true
+    const t = window.setTimeout(() => void loadSpots(), 1600)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible])
 
   const loadSpots = async () => {
     if (spotsLoading) return

@@ -279,6 +279,8 @@ export class SupabaseBackend implements Backend {
       quietEnd: s?.quiet_end?.slice(0, 5) ?? null,
       timezone: s?.timezone ?? 'Europe/Berlin',
       reducedMotion: s?.reduced_motion ?? false,
+      discoverable: s?.discoverable ?? true,
+      acceptMissions: s?.accept_missions ?? true,
     }
     // keep the server-side day boundary in sync with the device
     const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -362,6 +364,8 @@ export class SupabaseBackend implements Backend {
     if (patch.quietEnd !== undefined) row.quiet_end = patch.quietEnd
     if (patch.timezone) row.timezone = patch.timezone
     if (patch.reducedMotion !== undefined) row.reduced_motion = patch.reducedMotion
+    if (patch.discoverable !== undefined) row.discoverable = patch.discoverable
+    if (patch.acceptMissions !== undefined) row.accept_missions = patch.acceptMissions
     this.must(await this.sb.from('user_settings').update(row).eq('user_id', this.requireUid()))
   }
 

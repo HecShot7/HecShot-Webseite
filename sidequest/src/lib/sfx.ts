@@ -1,3 +1,4 @@
+import { prefs } from './prefs'
 /**
  * Original sound effects, synthesised live with the Web Audio API (no audio files).
  * Sound and haptics are opt-out in the settings.
@@ -32,7 +33,7 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType = '
   o.frequency.setValueAtTime(freq, t)
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur)
   g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(gain, t + 0.012)
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * prefs().volume), t + 0.012)
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
   o.connect(g).connect(c.destination)
   o.start(t)

@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { GameProvider } from './lib/store'
 import { App } from './App'
+import { applyPrefs } from './lib/prefs'
+
+applyPrefs()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -5,6 +5,7 @@ import { levelProgress, rankForLevel, duoRankForLevel } from '../game/rules'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
 import { sfx } from '../lib/sfx'
+import { prefs } from '../lib/prefs'
 import type { RewardResult } from '../lib/types'
 
 function Counter({ to, delay, className }: { to: number; delay: number; className?: string }) {
@@ -36,18 +37,25 @@ function Overlay({ r, onDone }: { r: RewardResult; onDone(): void }) {
 
   useEffect(() => {
     sfx.complete()
-    const t1 = window.setTimeout(() => setCanClose(true), 1300)
+    const short = prefs().celebration === 'short'
+    const t1 = window.setTimeout(() => setCanClose(true), short ? 400 : 1300)
     let t2: number | undefined
+    let t3: number | undefined
     if (leveled) {
       t2 = window.setTimeout(() => {
         setStage('level')
         sfx.levelUp()
-      }, 2600)
+      }, short ? 1500 : 2600)
     }
+    // short celebration: the overlay closes by itself
+    if (short) t3 = window.setTimeout(onDone, leveled ? 3400 : 2000)
     return () => {
       window.clearTimeout(t1)
       window.clearTimeout(t2)
+      window.clearTimeout(t3)
     }
+    // onDone is stable for one overlay
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leveled])
 
   const close = () => {

@@ -6,7 +6,7 @@ import { classify, spotsFromOverpass } from '../lib/spots'
 describe('mission board', () => {
   it('has unique ids, a sane shape and enough of everything', () => {
     expect(new Set(ACTIVITIES.map((a) => a.id)).size).toBe(ACTIVITIES.length)
-    expect(ACTIVITIES.length).toBeGreaterThanOrEqual(120)
+    expect(ACTIVITIES.length).toBeGreaterThanOrEqual(380)
     for (const c of BOARD_CATS) expect(ACTIVITIES.filter((a) => a.cat === c).length).toBeGreaterThanOrEqual(10)
     for (const c of SPOT_CATS) expect(activitiesForSpot(c).length).toBeGreaterThanOrEqual(2)
     for (const a of ACTIVITIES) {
