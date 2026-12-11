@@ -100,8 +100,8 @@ export async function fetchSpots(lat: number, lng: number, radius = 1800): Promi
   }
 }
 
-/** Demo mode only, when OpenStreetMap can't be reached: well-known real places in Berlin. */
-export const DEMO_SPOTS: Spot[] = (
+/** Demo mode only, when OpenStreetMap can't be reached: well-known real places. */
+const BERLIN_SPOTS: Spot[] = (
   [
     ['park', 'Großer Tiergarten', 52.5145, 13.3501],
     ['park', 'Tempelhofer Feld', 52.4734, 13.4017],
@@ -135,4 +135,43 @@ export const DEMO_SPOTS: Spot[] = (
     ['food', 'Curry 36', 52.4932, 13.3876],
     ['sport', 'Jahn-Sportpark', 52.5409, 13.4058],
   ] as [SpotCat, string, number, number][]
-).map(([cat, name, lat, lng], i) => ({ id: `demo/${i}`, cat, name, lat, lng }))
+).map(([cat, name, lat, lng], i) => ({ id: `demo/b${i}`, cat, name, lat, lng }))
+
+const ORTENAU_SPOTS: Spot[] = (
+  [
+    ['park', 'Zwinger-Park Offenburg', 48.4703, 7.9431],
+    ['park', 'Gifizsee', 48.4581, 7.9302],
+    ['park', 'Stadtpark Lahr', 48.3378, 7.8665],
+    ['park', 'Garten der zwei Ufer, Kehl', 48.5698, 7.8051],
+    ['viewpoint', 'Burg Ortenberg', 48.4489, 7.9736],
+    ['viewpoint', 'Schloss Staufenberg', 48.5262, 8.0352],
+    ['viewpoint', 'Hohengeroldseck', 48.3309, 7.9566],
+    ['viewpoint', 'Brandeckturm', 48.4371, 8.0167],
+    ['sight', 'Altes Rathaus Offenburg', 48.4721, 7.9405],
+    ['sight', 'Passerelle des Deux Rives', 48.5689, 7.8012],
+    ['sight', 'Storchenturm Lahr', 48.3402, 7.8705],
+    ['sight', 'Stadtmauer Gengenbach (Kinzigtor)', 48.4049, 8.0158],
+    ['sight', 'Allerheiligen-Wasserfälle', 48.5359, 8.2077],
+    ['museum', 'Museum im Ritterhaus', 48.4717, 7.9419],
+    ['museum', 'Vogtsbauernhöfe Gutach', 48.2611, 8.2049],
+    ['museum', 'Haus zum Löwenberg Gengenbach', 48.4046, 8.0153],
+    ['water', 'Freibad Stegermatt', 48.4656, 7.9228],
+    ['water', 'Rheinufer Kehl', 48.5728, 7.8063],
+    ['market', 'Wochenmarkt Offenburg', 48.4726, 7.9426],
+    ['market', 'Marktplatz Lahr', 48.3396, 7.8728],
+    ['culture', 'Reithalle Offenburg', 48.4728, 7.9462],
+    ['culture', 'Salmen Offenburg', 48.4713, 7.9433],
+    ['culture', 'Parktheater Lahr', 48.3377, 7.8686],
+    ['library', 'Stadtbibliothek Offenburg', 48.4745, 7.9447],
+    ['sport', 'Karl-Heitz-Stadion', 48.4652, 7.9476],
+    ['sight', 'Europa-Park Rust', 48.2665, 7.722],
+  ] as [SpotCat, string, number, number][]
+).map(([cat, name, lat, lng], i) => ({ id: `demo/o${i}`, cat, name, lat, lng }))
+
+/** The demo set nearest to a point (Ortenau or Berlin) and where to look at it. */
+export function demoSpots(lat: number, lng: number): { region: string; spots: Spot[]; lat: number; lng: number } {
+  const ortenau = Math.hypot(lat - 48.47, (lng - 7.94) * 0.66) < Math.hypot(lat - 52.51, (lng - 13.39) * 0.61)
+  return ortenau
+    ? { region: 'der Ortenau', spots: ORTENAU_SPOTS, lat: 48.468, lng: 7.945 }
+    : { region: 'Berlin', spots: BERLIN_SPOTS, lat: 52.512, lng: 13.395 }
+}

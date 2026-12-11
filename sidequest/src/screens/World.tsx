@@ -11,7 +11,8 @@ import { distance } from '../lib/format'
 import { navigate } from '../lib/router'
 import type { MissionType, SavedLocationKind } from '../lib/types'
 import { sfx } from '../lib/sfx'
-import { DEMO_SPOTS, fetchSpots, type Spot } from '../lib/spots'
+import { demoSpots, fetchSpots, type Spot } from '../lib/spots'
+import { BUNDLED, BUNDLED_REGIONS } from '../map/style'
 import { SPOT, activitiesForSpot, type Activity } from '../game/activities'
 import { ActivitySheet } from './Board'
 import { prefs } from '../lib/prefs'
@@ -168,11 +169,12 @@ export function World({ visible }: { visible: boolean }) {
       toast({ title: found.length ? `${found.length} Hotspots in der Nähe` : 'Hier gibt es gerade keine Hotspots', body: found.length ? 'Tippe einen an für passende Aufträge.' : 'Verschieb die Karte und versuch es nochmal.', tone: found.length ? 'success' : 'info' })
     } catch (e) {
       if (backend?.kind === 'demo') {
-        // demo only: OpenStreetMap unreachable (e.g. sandboxed preview) → well-known real places in Berlin
-        setSpots(DEMO_SPOTS)
+        // demo only: OpenStreetMap unreachable (e.g. sandboxed preview) → well-known real places nearby
+        const demo = demoSpots(c.lat, c.lng)
+        setSpots(demo.spots)
         fitted.current = true
-        mapRef.current?.flyTo(52.512, 13.395, 13.2)
-        toast({ title: 'Demo-Orte in Berlin', body: 'OpenStreetMap ist hier nicht erreichbar – im echten Betrieb siehst du Orte in deiner Nähe.', tone: 'info' })
+        mapRef.current?.flyTo(demo.lat, demo.lng, 13.2)
+        toast({ title: `Demo-Orte in ${demo.region}`, body: 'OpenStreetMap ist hier nicht erreichbar – im echten Betrieb siehst du Orte in deiner Nähe.', tone: 'info' })
       } else toast({ title: e instanceof Error ? e.message : 'Hotspots gerade nicht erreichbar.', tone: 'error' })
     } finally {
       setSpotsLoading(false)
@@ -242,6 +244,12 @@ export function World({ visible }: { visible: boolean }) {
           <button className="chip" aria-pressed={filter === 'places'} onClick={() => setFilter(filter === 'places' ? 'all' : 'places')}>
             <Icon name="star" size={13} /> Meine Orte
           </button>
+          {BUNDLED &&
+            BUNDLED_REGIONS.map((r) => (
+              <button key={r.id} className="chip" onClick={() => mapRef.current?.flyTo(r.lat, r.lng, r.zoom)} aria-label={`Karte: ${r.label}`}>
+                <Icon name="locate" size={13} /> {r.label}
+              </button>
+            ))}
         </div>
       </div>
 

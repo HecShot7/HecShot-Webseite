@@ -10,7 +10,7 @@ import { BUNDLED, BUNDLED_CENTER, viceStyle } from './style'
 
 if (BUNDLED) {
   // tiles & glyphs shipped with the test link as base64 JSON (the artifact host serves no binary map formats):
-  // map/{z}/{x}.json = { "<y>": gzip'd MVT } per tile column, map/fonts/<Font-Name>/<range>.json = { b64 }
+  // map/{z}/{x}.json = { "<y>": gzip'd MVT } per tile column (listed in map/index.json), map/fonts/<Font-Name>/<range>.json = { b64 }
   const packs = new Map<string, Promise<Record<string, string>>>()
   const load = (path: string) => {
     let p = packs.get(path)
@@ -31,7 +31,9 @@ if (BUNDLED) {
     let b64: string | undefined
     if (rest.startsWith('tiles/')) {
       const [z, x, y] = rest.slice(6).split('/')
-      b64 = (await load(`map/${z}/${x}.json`))[y]
+      // map/index.json lists the shipped columns, so empty areas between regions cost no request
+      const have = (await load('map/index.json')) as unknown as Record<string, number[]>
+      if (have[z]?.includes(Number(x))) b64 = (await load(`map/${z}/${x}.json`))[y]
     } else {
       const [stack, range] = decodeURIComponent(rest.slice(6)).split('/')
       b64 = (await load(`map/fonts/${stack.split(',')[0].trim().replace(/ /g, '-')}/${range}.json`)).b64
