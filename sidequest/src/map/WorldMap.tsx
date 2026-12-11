@@ -9,20 +9,39 @@ maplibregl.setWorkerUrl(new URL(workerUrl, location.href).href)
 import { BUNDLED, BUNDLED_CENTER, viceStyle } from './style'
 
 if (BUNDLED) {
-  // tiles & glyphs shipped with the test link: map/{z}/{x}/{y}.bin (gzip) and map/fonts/<Font-Name>/<range>.pbf
+  // tiles & glyphs shipped with the test link as base64 JSON (the artifact host serves no binary map formats):
+  // map/{z}/{x}.json = { "<y>": gzip'd MVT } per tile column, map/fonts/<Font-Name>/<range>.json = { b64 }
+  const packs = new Map<string, Promise<Record<string, string>>>()
+  const load = (path: string) => {
+    let p = packs.get(path)
+    if (!p) {
+      p = fetch(new URL(path, document.baseURI)).then((r) => (r.ok ? r.json() : {}), () => ({}))
+      packs.set(path, p)
+    }
+    return p
+  }
+  const bytes = (b64: string) => {
+    const bin = atob(b64)
+    const out = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+    return out
+  }
   maplibregl.addProtocol('sqmap', async (params) => {
     const rest = params.url.slice('sqmap://'.length)
-    const path = rest.startsWith('tiles/')
-      ? `map/${rest.slice(6)}.bin`
-      : `map/fonts/${decodeURIComponent(rest.slice(6)).split(',')[0].trim().replace(/ /g, '-')}`.replace(/\/([^/]+)$/, '/$1.pbf')
-    const res = await fetch(new URL(path, document.baseURI))
-    if (!res.ok) return { data: new ArrayBuffer(0) }
-    const buf = await res.arrayBuffer()
-    const head = new Uint8Array(buf, 0, Math.min(2, buf.byteLength))
-    if (head[0] === 0x1f && head[1] === 0x8b) {
+    let b64: string | undefined
+    if (rest.startsWith('tiles/')) {
+      const [z, x, y] = rest.slice(6).split('/')
+      b64 = (await load(`map/${z}/${x}.json`))[y]
+    } else {
+      const [stack, range] = decodeURIComponent(rest.slice(6)).split('/')
+      b64 = (await load(`map/fonts/${stack.split(',')[0].trim().replace(/ /g, '-')}/${range}.json`)).b64
+    }
+    if (!b64) return { data: new ArrayBuffer(0) }
+    const buf = bytes(b64)
+    if (buf[0] === 0x1f && buf[1] === 0x8b) {
       return { data: await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() }
     }
-    return { data: buf }
+    return { data: buf.buffer }
   })
 }
 import { iconSvg } from '../components/Icon'
