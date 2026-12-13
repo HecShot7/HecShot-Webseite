@@ -56,7 +56,7 @@ async function signUpAndOnboard(p, name) {
   await p.getByRole('button', { name: 'Weiter', exact: true }).click()
   await p.getByRole('button', { name: 'Weiter', exact: true }).click()
   await p.getByRole('button', { name: /Weiter zur ersten Mission/ }).click()
-  for (const t of ['Charakter erstellt', 'Interessen gewählt', 'Bereit für die offene Welt']) await p.getByRole('button', { name: t }).click()
+  await p.getByRole('button', { name: 'Bereit für die offene Welt' }).click()
   await p.getByRole('button', { name: 'Mission abschließen' }).click()
   await dismissReward(p)
   await p.getByRole('navigation', { name: 'Hauptnavigation' }).waitFor()

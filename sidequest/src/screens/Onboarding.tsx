@@ -75,8 +75,8 @@ export function Onboarding() {
         })
       }
       if (step === 'invite' && !hasTutorial) {
-        await act((b) =>
-          b.createMission({
+        await act(async (b) => {
+          const missionId = await b.createMission({
             title: TUTORIAL_TITLE,
             description: 'Deine erste Mission. Hake die Schritte ab und schließe sie ab – so funktioniert jede Mission in SIDEQUEST.',
             type: 'story',
@@ -85,8 +85,13 @@ export function Onboarding() {
             recipientIds: [s.me.id],
             completionMethod: 'checklist',
             objectives: ['Charakter erstellt', 'Interessen gewählt', 'Bereit für die offene Welt'],
-          }),
-        )
+          })
+          // what the player just did in the onboarding is already done – tick it off for real
+          const fresh = await b.load()
+          const m = fresh.missions.find((x) => x.id === missionId)
+          const a = m?.assignments.find((x) => x.assigneeId === fresh.me.id)
+          if (m && a) for (const o of m.objectives.slice(0, 2)) await b.toggleObjective(a.id, o.id, true)
+        })
       }
       setStep(STEPS[Math.min(idx + 1, STEPS.length - 1)])
     } finally {
@@ -296,6 +301,7 @@ function Tutorial() {
             return (
               <button
                 key={o.id}
+                aria-pressed={done}
                 className="flex w-full items-center gap-3 rounded-2xl bg-white/[.04] px-4 py-3 text-left"
                 onClick={() => {
                   sfx.check()

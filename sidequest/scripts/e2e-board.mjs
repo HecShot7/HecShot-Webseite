@@ -35,7 +35,7 @@ try {
   await P.getByRole('button', { name: 'Weiter', exact: true }).click()
   await P.getByRole('button', { name: 'Weiter', exact: true }).click()
   await P.getByRole('button', { name: /Weiter zur ersten Mission/ }).click()
-  for (const t of ['Charakter erstellt', 'Interessen gewählt', 'Bereit für die offene Welt']) await P.getByRole('button', { name: t }).click()
+  await P.getByRole('button', { name: 'Bereit für die offene Welt' }).click()
   await P.getByRole('button', { name: 'Mission abschließen' }).click()
   const layer = P.getByRole('dialog', { name: 'Mission Complete' })
   await layer.waitFor()
