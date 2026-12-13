@@ -304,7 +304,7 @@ export const ACTIVITIES: Activity[] = [
 
   // ---- essen & trinken
   a('food', 'food-pasta', 'Pasta von Hand', 'Mach Nudelteig selbst – Mehl, Eier, Geduld.', { difficulty: 'normal', method: 'photo', minutes: 90 }),
-  a('food', 'food-sushi', 'Sushi-Meister', 'Roll dein eigenes Sushi.', { difficulty: 'normal', skills: ['creativity', 'knowledge'], method: 'photo', minutes: 90 }),
+  a('food', 'food-sushi', 'Sushi-Meister', 'Roll dein eigenes Sushi – Reis, Nori, Lieblingsfüllung.', { difficulty: 'normal', skills: ['creativity', 'knowledge'], method: 'photo', minutes: 90 }),
   a('food', 'food-world-kitchen', 'Weltküche', 'Koch ein Gericht aus einem Land, aus dem du noch nie etwas gegessen hast.', { difficulty: 'normal', skills: ['creativity', 'exploration'], method: 'photo' }),
   a('food', 'food-fridge', 'Kühlschrank-Challenge', 'Koch etwas nur aus dem, was gerade da ist. Kein Einkauf.', { difficulty: 'easy', skills: ['creativity', 'discipline'], method: 'photo' }),
   a('food', 'food-brunch', 'Brunch-Spot', 'Teste einen neuen Brunch-Spot und bewerte ihn ehrlich.', { spot: 'cafe', difficulty: 'easy', skills: ['exploration'], minutes: 90 }),
