@@ -5,6 +5,7 @@
  */
 import { EMPTY_STATS, type AchievementStats } from '../../game/achievements'
 import { normalizeAvatar } from '../../game/wardrobe'
+import { normalizeLook } from '../../game/look'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { DEFAULT_CONFIG, SKILLS, type GameConfig, type SkillKey } from '../../game/config'
 import { localDate } from '../../game/rules'
@@ -174,6 +175,7 @@ export class SupabaseBackend implements Backend {
         id: p.id,
         playerName: p.player_name,
         avatar: normalizeAvatar(p.avatar),
+        look: normalizeLook(p.look),
         avatarUrl: p.avatar_path ? avatarUrls[p.avatar_path] ?? null : null,
         interests: p.interests ?? [],
         goalsNote: p.goals_note ?? '',
@@ -357,6 +359,7 @@ export class SupabaseBackend implements Backend {
     const row: Row = {}
     if (patch.playerName !== undefined) row.player_name = patch.playerName.trim()
     if (patch.avatar) row.avatar = patch.avatar
+    if (patch.look) row.look = normalizeLook(patch.look)
     if (patch.interests) row.interests = patch.interests
     if (patch.goalsNote !== undefined) row.goals_note = patch.goalsNote
     if (patch.onboarded !== undefined) row.onboarded = patch.onboarded

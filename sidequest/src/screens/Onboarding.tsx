@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { myAssignment, unlockProgressOf, useGame, useSnap } from '../lib/store'
 import { CharacterCreator, randomAvatar } from '../components/CharacterCreator'
+import { randomLook, type Look } from '../game/look'
 import { Icon } from '../components/Icon'
 import { MissionGlyph, Rewards } from '../components/ui'
 import { INTERESTS } from '../game/config'
@@ -44,7 +45,8 @@ export function Onboarding() {
   const hasTutorial = s.missions.some((m) => m.title === TUTORIAL_TITLE && m.creatorId === s.me.id)
   const [step, setStep] = useState<Step>(hasTutorial ? 'tutorial' : 'intro')
   const [name, setName] = useState(s.me.playerName.startsWith('Player') ? '' : s.me.playerName)
-  const [avatar, setAvatar] = useState<AvatarConfig>(() => (s.me.playerName === 'Player' ? randomAvatar() : s.me.avatar))
+  const [avatar, setAvatar] = useState<AvatarConfig>(() => (s.me.playerName === 'Player' ? { ...randomAvatar(), skin: 'skin-3' } : s.me.avatar))
+  const [look, setLook] = useState<Look>(() => (s.me.playerName === 'Player' ? randomLook() : s.me.look))
   const [interests, setInterests] = useState<string[]>(s.me.interests)
   const [goalsNote, setGoalsNote] = useState(s.me.goalsNote)
   const [goals, setGoals] = useState<string[]>([])
@@ -63,7 +65,7 @@ export function Onboarding() {
         })
         if (!ok) return
       }
-      if (step === 'character') await act((b) => b.updateProfile({ avatar }))
+      if (step === 'character') await act((b) => b.updateProfile({ avatar, look }))
       if (step === 'interests') await act((b) => b.updateProfile({ interests }))
       if (step === 'goals') {
         await act(async (b) => {
@@ -146,6 +148,8 @@ export function Onboarding() {
                   <CharacterCreator
                     value={avatar}
                     onChange={setAvatar}
+                    look={look}
+                    onLookChange={setLook}
                     owned={new Set(s.ownedItems)}
                     progress={unlockProgressOf(s)}
                     photoUrl={s.me.avatarUrl}

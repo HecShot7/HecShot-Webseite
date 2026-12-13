@@ -208,6 +208,34 @@
     transition: background 0.15s, border-color 0.15s, color 0.15s;
     white-space: nowrap;
   }
+  .sq-range {
+    appearance: none;
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--color-violet), var(--color-pink), var(--color-sunset));
+    outline: none;
+  }
+  .sq-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--color-ink);
+    border: 3px solid var(--color-midnight);
+    box-shadow: 0 0 0 2px var(--color-pink);
+    cursor: grab;
+  }
+  .sq-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--color-ink);
+    border: 3px solid var(--color-midnight);
+    box-shadow: 0 0 0 2px var(--color-pink);
+  }
+  .sq-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px var(--color-gold);
+  }
   .chip[aria-pressed='true'] {
     background: var(--color-ink);
     color: var(--color-midnight);

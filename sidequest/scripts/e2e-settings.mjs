@@ -32,10 +32,23 @@ try {
   for (const tab of ['Gesicht', 'Make-up & Ink', 'Accessoires']) {
     await P.getByRole('tab', { name: tab }).click()
   }
+  // 3D editor: heritage, face sliders, eye colour
+  await P.getByRole('tab', { name: 'Herkunft' }).click()
+  await P.getByRole('button', { name: 'Vater: Erik' }).click()
   await P.getByRole('tab', { name: 'Gesicht' }).click()
+  await P.getByRole('slider', { name: 'Kieferbreite' }).fill('0.8')
+  await P.getByRole('tab', { name: 'Augen' }).click()
   await P.getByRole('button', { name: 'Grün', exact: true }).click()
   await P.screenshot({ path: OUT + 'settings-00-creator.png' })
   await P.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await P.getByRole('button', { name: 'Abenteuer' }).waitFor()
+  const saved = await P.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('sq-demo-db-v1'))
+    const me = Object.values(db.profiles).find((p) => !p.isDemoBot)
+    return { look: me.look, eye: me.avatar.eyeColor }
+  })
+  assert(saved.look.dad === 9 && saved.look.jawWidth === 0.8 && saved.eye === 'eye-green', '3D look saved: ' + JSON.stringify(saved))
+  ok('3D-Editor: Herkunft, Regler und Augenfarbe gespeichert')
   await P.getByRole('button', { name: 'Abenteuer' }).click()
   await P.getByRole('button', { name: 'Weiter', exact: true }).click()
   await P.getByRole('button', { name: 'Weiter', exact: true }).click()

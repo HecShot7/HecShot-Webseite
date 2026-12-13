@@ -1,30 +1,38 @@
 import { useRef, useState } from 'react'
-import { motion } from 'motion/react'
 import { AvatarArt } from './Avatar'
+import { Character3D } from './Character3D'
 import { Icon } from './Icon'
-import { canWear, FACE_SLOTS, isFree, itemsFor, lockReason, randomAvatar, RARITY, SLOT_LABEL, type AvatarConfig, type Item, type Slot, type UnlockProgress } from '../game/wardrobe'
+import { FATHERS, heritageSkin, MOTHERS, PARENTS, randomLook, SLIDERS, type Look } from '../game/look'
+import { canWear, FACE_SLOTS, isFree, ITEM, itemsFor, lockReason, randomAvatar, RARITY, SLOT_LABEL, type AvatarConfig, type Item, type Slot, type UnlockProgress } from '../game/wardrobe'
+import type { Focus } from '../three/Stage'
 import { sfx } from '../lib/sfx'
 
 export { randomAvatar }
 
-const GROUPS: { id: string; label: string; slots: Slot[] }[] = [
-  { id: 'body', label: 'Körper', slots: ['skin', 'build', 'faceShape'] },
-  { id: 'face', label: 'Gesicht', slots: ['eyes', 'eyeColor', 'brows', 'nose', 'lips'] },
-  { id: 'hair', label: 'Haare', slots: ['hair', 'hairColor', 'beard'] },
-  { id: 'style', label: 'Make-up & Ink', slots: ['makeup', 'marks', 'tattoo'] },
-  { id: 'top', label: 'Outfit', slots: ['top'] },
-  { id: 'extras', label: 'Accessoires', slots: ['head', 'face', 'ear', 'neck'] },
-  { id: 'scene', label: 'Kulisse', slots: ['scene'] },
+type Panel = 'heritage' | 'shape' | 'slots'
+const GROUPS: { id: string; label: string; focus: Focus; panel: Panel; slots: Slot[]; sliders?: 'face' | 'body' }[] = [
+  { id: 'heritage', label: 'Herkunft', focus: 'face', panel: 'heritage', slots: ['skin'] },
+  { id: 'face', label: 'Gesicht', focus: 'face', panel: 'shape', slots: ['faceShape', 'nose', 'lips'], sliders: 'face' },
+  { id: 'eyes', label: 'Augen', focus: 'face', panel: 'slots', slots: ['eyes', 'eyeColor', 'brows'] },
+  { id: 'hair', label: 'Haare', focus: 'face', panel: 'slots', slots: ['hair', 'hairColor', 'beard'] },
+  { id: 'style', label: 'Make-up & Ink', focus: 'face', panel: 'slots', slots: ['makeup', 'marks', 'tattoo'] },
+  { id: 'body', label: 'Körper', focus: 'body', panel: 'shape', slots: ['build'], sliders: 'body' },
+  { id: 'top', label: 'Outfit', focus: 'torso', panel: 'slots', slots: ['top'] },
+  { id: 'extras', label: 'Accessoires', focus: 'face', panel: 'slots', slots: ['head', 'face', 'ear', 'neck'] },
+  { id: 'scene', label: 'Kulisse', focus: 'body', panel: 'slots', slots: ['scene'] },
 ]
 
 /**
- * Character creator. Shows every item of a slot: wearable ones can be picked,
- * the others carry their price or unlock condition and lead to the shop (onShop).
- * Without onShop (onboarding) only wearable items are listed.
+ * 3D character creator. Heritage blend, face and body sliders (always free) and
+ * every wardrobe item: wearable ones can be picked, the others carry their price
+ * or unlock condition and lead to the shop (onShop). Without onShop (onboarding)
+ * only wearable items are listed.
  */
 export function CharacterCreator({
   value,
   onChange,
+  look,
+  onLookChange,
   owned,
   progress,
   onShop,
@@ -34,6 +42,8 @@ export function CharacterCreator({
 }: {
   value: AvatarConfig
   onChange(v: AvatarConfig): void
+  look: Look
+  onLookChange(l: Look): void
   owned: ReadonlySet<string>
   progress: UnlockProgress
   onShop?(item: Item): void
@@ -43,6 +53,7 @@ export function CharacterCreator({
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [group, setGroup] = useState(GROUPS[0].id)
+  const [view, setView] = useState<Focus | null>(null)
   const wearable = (i: Item) => canWear(i, owned, progress)
   const pick = (i: Item) => {
     if (!wearable(i)) {
@@ -54,29 +65,54 @@ export function CharacterCreator({
     onChange({ ...value, [i.slot]: i.id })
   }
   const current = GROUPS.find((g) => g.id === group)!
+  const focus = view ?? current.focus
+  const setParent = (patch: Partial<Look>) => {
+    const next = { ...look, ...patch }
+    onLookChange(next)
+    // keep the skin in step with the parents unless the player picked a different one by hand
+    if (value.skin === heritageSkin(look)) onChange({ ...value, skin: heritageSkin(next) })
+  }
 
   return (
     <div>
-      <div className="relative mx-auto aspect-square w-52">
-        <div className="absolute inset-0 rounded-full bg-gradient-to-b from-pink/40 to-violet/20 blur-2xl" />
-        <motion.div
-          key={photoUrl ? 'photo' : JSON.stringify(value)}
-          initial={{ scale: 0.95, opacity: 0.7 }}
-          animate={{ scale: 1, opacity: 1 }}
-          className="relative h-full w-full overflow-hidden rounded-[36px] border-2 border-white/10"
-        >
-          {photoUrl ? <img src={photoUrl} alt="Profilbild" className="h-full w-full object-cover" /> : <AvatarArt config={value} className="h-full w-full" />}
-        </motion.div>
-        <button
-          className="glass absolute -right-2 -bottom-2 grid h-12 w-12 place-items-center rounded-2xl"
-          onClick={() => {
-            sfx.tap()
-            onChange(randomAvatar())
-          }}
-          aria-label="Zufälliger Charakter"
-        >
-          <Icon name="dice" />
-        </button>
+      <div className="relative -mx-5 sm:mx-0">
+        {photoUrl ? (
+          <div className="mx-auto aspect-square w-52 overflow-hidden rounded-[36px] border-2 border-white/10">
+            <img src={photoUrl} alt="Profilbild" className="h-full w-full object-cover" />
+          </div>
+        ) : (
+          <Character3D avatar={value} look={look} focus={focus} className="h-[46vh] max-h-[440px] min-h-[300px] w-full sm:rounded-[28px]" />
+        )}
+        {!photoUrl && (
+          <>
+            <div className="absolute top-3 left-3 flex gap-1.5" role="group" aria-label="Ansicht">
+              {(
+                [
+                  ['face', 'Gesicht'],
+                  ['torso', 'Oberkörper'],
+                  ['body', 'Ganz'],
+                ] as const
+              ).map(([f, label]) => (
+                <button key={f} className="chip !bg-midnight/70 !py-1 text-xs backdrop-blur" aria-pressed={focus === f} onClick={() => setView(f)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              className="glass absolute right-3 bottom-3 grid h-12 w-12 place-items-center rounded-2xl"
+              onClick={() => {
+                sfx.tap()
+                const l = randomLook()
+                onLookChange(l)
+                onChange({ ...randomAvatar(), skin: heritageSkin(l) })
+              }}
+              aria-label="Zufälliger Charakter"
+            >
+              <Icon name="dice" />
+            </button>
+            <p className="pointer-events-none absolute bottom-4 left-4 text-[11px] font-semibold text-ink/70">Ziehen zum Drehen</p>
+          </>
+        )}
       </div>
 
       {onPhoto && (
@@ -96,20 +132,31 @@ export function CharacterCreator({
       <div className={photoUrl ? 'pointer-events-none opacity-40' : ''}>
         <div role="tablist" aria-label="Bereich" className="no-scrollbar -mx-1 mt-5 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {GROUPS.map((g) => (
-            <button key={g.id} role="tab" aria-selected={group === g.id} className="chip shrink-0" aria-pressed={group === g.id} onClick={() => setGroup(g.id)}>
+            <button
+              key={g.id}
+              role="tab"
+              aria-selected={group === g.id}
+              className="chip shrink-0"
+              aria-pressed={group === g.id}
+              onClick={() => {
+                setGroup(g.id)
+                setView(null)
+              }}
+            >
               {g.label}
             </button>
           ))}
         </div>
 
         <div className="mt-4 space-y-5">
+          {current.panel === 'heritage' && <Heritage look={look} onParent={setParent} />}
           {current.slots.map((slot) => {
             const all = itemsFor(slot)
             const list = onShop ? all : all.filter(wearable)
             const hidden = all.length - list.length
             return (
               <div key={slot}>
-                <div className="label mb-2">{SLOT_LABEL[slot]}</div>
+                <div className="label mb-2">{slot === 'skin' ? 'Hautton (feinjustieren)' : SLOT_LABEL[slot]}</div>
                 <div className="flex flex-wrap gap-2">
                   {list.map((i) => (
                     <Option key={i.id} item={i} value={value} active={value[slot] === i.id} wearable={wearable(i)} owned={owned.has(i.id)} progress={progress} onPick={() => pick(i)} />
@@ -123,9 +170,86 @@ export function CharacterCreator({
               </div>
             )
           })}
+          {current.sliders && <Sliders group={current.sliders} look={look} onChange={onLookChange} />}
         </div>
       </div>
     </div>
+  )
+}
+
+function Heritage({ look, onParent }: { look: Look; onParent(p: Partial<Look>): void }) {
+  const row = (label: string, ids: number[], key: 'mum' | 'dad') => (
+    <div>
+      <div className="label mb-2">{label}</div>
+      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {ids.map((i) => {
+          const p = PARENTS[i]
+          const active = look[key] === i
+          const skin = ITEM[`skin-${[1, 7, 2, 3, 4, 5, 8, 6][p.tone]}`]?.c ?? '#D49E79'
+          return (
+            <button
+              key={i}
+              aria-pressed={active}
+              aria-label={`${label}: ${p.name}`}
+              onClick={() => {
+                sfx.tap()
+                onParent({ [key]: i })
+              }}
+              className={`flex w-16 shrink-0 flex-col items-center gap-1 rounded-2xl p-1.5 transition ${active ? 'bg-pink/15 ring-2 ring-pink' : 'bg-asphalt'}`}
+            >
+              <span className="grid h-11 w-11 place-items-center rounded-full font-display text-lg text-midnight" style={{ background: skin }}>
+                {p.name[0]}
+              </span>
+              <span className="text-[11px] text-mute">{p.name}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+  return (
+    <div className="space-y-4">
+      {row('Mutter', MOTHERS, 'mum')}
+      {row('Vater', FATHERS, 'dad')}
+      <Range label="Ähnlichkeit" min="Mutter" max="Vater" value={look.mix} lo={0} onChange={(mix) => onParent({ mix })} />
+    </div>
+  )
+}
+
+function Sliders({ group, look, onChange }: { group: 'face' | 'body'; look: Look; onChange(l: Look): void }) {
+  const list = SLIDERS.filter((x) => x.group === group)
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <div className="label">{group === 'face' ? 'Gesichtszüge' : 'Proportionen'}</div>
+        <button
+          className="text-xs font-semibold text-pink"
+          onClick={() => onChange({ ...look, ...Object.fromEntries(list.map((x) => [x.key, 0])) })}
+        >
+          Zurücksetzen
+        </button>
+      </div>
+      <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+        {list.map((x) => (
+          <Range key={x.key} label={x.label} min={x.min} max={x.max} value={look[x.key]} onChange={(n) => onChange({ ...look, [x.key]: n })} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Range({ label, min, max, value, lo = -1, onChange }: { label: string; min: string; max: string; value: number; lo?: number; onChange(n: number): void }) {
+  return (
+    <label className="block">
+      <div className="flex justify-between text-sm">
+        <span className="font-semibold">{label}</span>
+      </div>
+      <input type="range" className="sq-range mt-1 w-full" min={lo} max={1} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} />
+      <div className="flex justify-between text-[10px] tracking-wide text-mute uppercase">
+        <span>{min}</span>
+        <span>{max}</span>
+      </div>
+    </label>
   )
 }
 

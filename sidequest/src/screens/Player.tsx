@@ -6,10 +6,12 @@ import { Avatar } from '../components/Avatar'
 import { Icon } from '../components/Icon'
 import { Bar, Sheet } from '../components/ui'
 import { CharacterCreator } from '../components/CharacterCreator'
+import { Character3D } from '../components/Character3D'
 import { INTERESTS, SKILLS, SKILL_LABEL } from '../game/config'
 import { levelProgress, nextRank, rankForLevel, skillProgress, duoProgress } from '../game/rules'
 import { num, timeAgo } from '../lib/format'
 import type { AvatarConfig } from '../lib/types'
+import type { Look } from '../game/look'
 import { shopLink } from '../game/wardrobe'
 import { ACHIEVEMENT, ACHIEVEMENTS, progressOf, TIER_COLOR } from '../game/achievements'
 import { Badge } from './Achievements'
@@ -53,9 +55,13 @@ export function Player() {
         <div className="relative mt-2 flex flex-col items-center text-center">
           <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative">
             <div className="absolute inset-0 -m-3 rounded-[44px] bg-gradient-to-b from-pink/50 via-sunset/20 to-transparent blur-xl" />
-            <div className="relative h-44 w-44 overflow-hidden rounded-[40px] border-2 border-white/10">
-              <Avatar profile={s.me} size={176} className="!rounded-none" />
-            </div>
+            {s.me.avatarUrl ? (
+              <div className="relative h-44 w-44 overflow-hidden rounded-[40px] border-2 border-white/10">
+                <Avatar profile={s.me} size={176} className="!rounded-none" />
+              </div>
+            ) : (
+              <Character3D avatar={s.me.avatar} look={s.me.look} focus="body" className="relative h-72 w-56 rounded-[40px] border-2 border-white/10" />
+            )}
             <div className="display absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-xl bg-gold px-3 py-1 text-xl text-midnight shadow-[0_0_20px_rgb(242_206_131/.6)]">LVL {lp.level}</div>
           </motion.div>
           <h1 className="display mt-7 text-5xl">{s.me.playerName}</h1>
@@ -227,6 +233,7 @@ export function ProfileEditor({ open, onClose }: { open: boolean; onClose(): voi
   const { act, backend } = useGame()
   const [name, setName] = useState(s.me.playerName)
   const [avatar, setAvatar] = useState<AvatarConfig>(s.me.avatar)
+  const [look, setLook] = useState<Look>(s.me.look)
   const [interests, setInterests] = useState<string[]>(s.me.interests)
   const [goals, setGoals] = useState(s.me.goalsNote)
   // fresh copy each time the sheet opens (e.g. after a trip to the shop)
@@ -234,6 +241,7 @@ export function ProfileEditor({ open, onClose }: { open: boolean; onClose(): voi
     if (!open) return
     setName(s.me.playerName)
     setAvatar(s.me.avatar)
+    setLook(s.me.look)
     setInterests(s.me.interests)
     setGoals(s.me.goalsNote)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -244,6 +252,8 @@ export function ProfileEditor({ open, onClose }: { open: boolean; onClose(): voi
       <CharacterCreator
         value={avatar}
         onChange={setAvatar}
+        look={look}
+        onLookChange={setLook}
         owned={owned}
         progress={unlockProgressOf(s, backend?.config)}
         onShop={(item) => {
@@ -277,7 +287,7 @@ export function ProfileEditor({ open, onClose }: { open: boolean; onClose(): voi
           className="btn btn-primary w-full"
           disabled={name.trim().length < 2}
           onClick={async () => {
-            const ok = await act((b) => b.updateProfile({ playerName: name, avatar, interests, goalsNote: goals }), { success: 'Gespeichert' })
+            const ok = await act((b) => b.updateProfile({ playerName: name, avatar, look, interests, goalsNote: goals }), { success: 'Gespeichert' })
             if (ok !== undefined) onClose()
           }}
         >

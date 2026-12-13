@@ -42,6 +42,7 @@ import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type 
 import { localPush } from '../push'
 import { compressImage } from '../image'
 import { ACHIEVEMENT, reached, type AchievementStats } from '../../game/achievements'
+import { DEFAULT_LOOK, normalizeLook } from '../../game/look'
 import { canWear, DEFAULT_AVATAR, ITEM, normalizeAvatar, SLOTS, type AvatarConfig, type UnlockProgress, lockReason } from '../../game/wardrobe'
 
 const DB_KEY = 'sq-demo-db-v1'
@@ -124,6 +125,7 @@ function newProfile(id: string, name: string, code: string, extra: Partial<Profi
     id,
     playerName: name,
     avatar: { ...DEFAULT_AVATAR },
+    look: { ...DEFAULT_LOOK },
     avatarUrl: null,
     interests: [],
     goalsNote: '',
@@ -174,6 +176,7 @@ export class DemoBackend implements Backend {
       // saves from before the wardrobe stored numeric avatars
       for (const p of Object.values(db.profiles)) {
         p.avatar = normalizeAvatar(p.avatar)
+        p.look = normalizeLook(p.look)
         p.title ??= null
       }
       for (const st of Object.values(db.settings)) st.notificationPrefs.achievement ??= true
@@ -231,6 +234,7 @@ export class DemoBackend implements Backend {
     if (!db.profiles[DEMO_BOT_ID]) {
       db.profiles[DEMO_BOT_ID] = newProfile(DEMO_BOT_ID, 'Nova', DEMO_BOT_CODE, {
         avatar: { ...DEFAULT_AVATAR, skin: 'skin-2', hair: 'hair-spacebuns', hairColor: 'hc-pink', top: 'top-hawaii', face: 'face-heart', scene: 'scene-palms', eyes: 'eyes-happy' },
+        look: { ...DEFAULT_LOOK, mum: 2, dad: 7, mix: 0.3, eyeSize: 0.3, lipFull: 0.2, height: -0.3 },
         onboarded: true,
         interests: ['adventure', 'relationship', 'creativity'],
         isDemoBot: true,
@@ -635,7 +639,8 @@ export class DemoBackend implements Backend {
         throw new GameError('Titel noch nicht freigeschaltet')
       }
       const avatar = patch.avatar ? this.checkAvatar(db, me, patch.avatar) : db.profiles[me].avatar
-      Object.assign(db.profiles[me], { ...patch, avatar, playerName: patch.playerName?.trim() ?? db.profiles[me].playerName })
+      const look = patch.look ? normalizeLook(patch.look) : db.profiles[me].look
+      Object.assign(db.profiles[me], { ...patch, avatar, look, playerName: patch.playerName?.trim() ?? db.profiles[me].playerName })
     })
   }
 

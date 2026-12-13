@@ -1,6 +1,7 @@
 import type { AchievementStats } from '../game/achievements'
 import type { Difficulty, SkillKey } from '../game/config'
 import type { AvatarConfig } from '../game/wardrobe'
+import type { Look } from '../game/look'
 
 export type MissionType =
   | 'story'
@@ -37,6 +38,8 @@ export interface Profile {
   id: string
   playerName: string
   avatar: AvatarConfig
+  /** 3D fine-tuning (heritage + sliders) */
+  look: Look
   avatarUrl: string | null
   interests: string[]
   goalsNote: string

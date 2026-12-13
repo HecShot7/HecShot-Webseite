@@ -11,10 +11,12 @@ import type {
   UserSettings,
 } from '../types'
 import type { GameConfig } from '../../game/config'
+import type { Look } from '../../game/look'
 
 export interface ProfilePatch {
   playerName?: string
   avatar?: AvatarConfig
+  look?: Look
   interests?: string[]
   goalsNote?: string
   onboarded?: boolean
