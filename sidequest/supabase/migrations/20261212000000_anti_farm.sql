@@ -87,13 +87,13 @@ begin
       where id = conn.id returning public.duo_level_for(bond_points) into duo_after;
       update public.mission_completions set bond = v_bond where id = completion_id;
       if duo_after > duo_before then
-        perform public.notify(m.creator_id, 'duo_level', 'Duo Level Increased', 'Duo-Level ' || duo_after || ' mit ' || public.player_name(a.assignee_id),
+        perform public.notify(m.creator_id, 'duo_level', 'Duo-Level gestiegen', 'Duo-Level ' || duo_after || ' mit ' || public.player_name(a.assignee_id),
           jsonb_build_object('connection_id', conn.id, 'level', duo_after));
-        perform public.notify(a.assignee_id, 'duo_level', 'Duo Level Increased', 'Duo-Level ' || duo_after || ' mit ' || public.player_name(m.creator_id),
+        perform public.notify(a.assignee_id, 'duo_level', 'Duo-Level gestiegen', 'Duo-Level ' || duo_after || ' mit ' || public.player_name(m.creator_id),
           jsonb_build_object('connection_id', conn.id, 'level', duo_after));
       end if;
     end if;
-    perform public.notify(m.creator_id, 'mission_update', 'Mission Complete',
+    perform public.notify(m.creator_id, 'mission_update', 'Mission geschafft',
       public.player_name(a.assignee_id) || ' hat „' || m.title || '“ abgeschlossen', jsonb_build_object('mission_id', m.id, 'assignment_id', a.id));
     perform public.system_message(m.creator_id, a.assignee_id, 'MISSION COMPLETE · ' || m.title, m.id);
   end if;
@@ -104,7 +104,7 @@ begin
     'duoLevelBefore', duo_before, 'duoLevelAfter', duo_after, 'connectionId', conn.id,
     'title', m.title, 'creatorNote', p_creator_note, 'creatorId', m.creator_id,
     'missionId', m.id, 'assignmentId', a.id);
-  perform public.notify(a.assignee_id, 'mission_complete', 'Mission Complete', m.title, result);
+  perform public.notify(a.assignee_id, 'mission_complete', 'Mission geschafft', m.title, result);
   return result;
 end $$;
 

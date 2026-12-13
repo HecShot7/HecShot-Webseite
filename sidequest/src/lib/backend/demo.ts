@@ -38,7 +38,8 @@ import type {
   Transaction,
   UserSettings,
 } from '../types'
-import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type SubmitResult } from './types'
+import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type PushDevice, type SubmitResult } from './types'
+import { localPush } from '../push'
 import { compressImage } from '../image'
 import { ACHIEVEMENT, reached, type AchievementStats } from '../../game/achievements'
 import { canWear, DEFAULT_AVATAR, ITEM, normalizeAvatar, SLOTS, type AvatarConfig, type UnlockProgress, lockReason } from '../../game/wardrobe'
@@ -149,6 +150,8 @@ const BOT_REPLIES = [
   'Okay okay, Mission angenommen… fast 😄',
   'Nice! Ich bring Snacks mit.',
 ]
+
+export const DEMO_PUSH_KEY = 'sq-demo-push'
 
 export class DemoBackend implements Backend {
   readonly kind = 'demo' as const
@@ -482,7 +485,7 @@ export class DemoBackend implements Backend {
     db.tx.push({ id: uid(), userId: user, currency: 'xp', amount: xp, reason, createdAt: t, sourceId, sourceType })
     db.tx.push({ id: uid(), userId: user, currency: 'credits', amount: credits, reason, createdAt: t, sourceId, sourceType })
     const after = levelForXp(p.xpTotal, this.config)
-    if (after > before) this.notify(db, user, 'level_up', 'Level Up', `Level ${after} erreicht`, { level: after })
+    if (after > before) this.notify(db, user, 'level_up', 'Level-Aufstieg', `Level ${after} erreicht`, { level: after })
     return { levelBefore: before, levelAfter: after, xpTotal: p.xpTotal }
   }
 
@@ -542,11 +545,11 @@ export class DemoBackend implements Backend {
         completion.bond = bond
         if (duoAfter > duoBefore) {
           for (const [u, o] of [[m.creatorId, a.assigneeId], [a.assigneeId, m.creatorId]]) {
-            this.notify(db, u, 'duo_level', 'Duo Level Increased', `Duo-Level ${duoAfter} mit ${this.name(db, o)}`, { connection_id: conn.id, level: duoAfter })
+            this.notify(db, u, 'duo_level', 'Duo-Level gestiegen', `Duo-Level ${duoAfter} mit ${this.name(db, o)}`, { connection_id: conn.id, level: duoAfter })
           }
         }
       }
-      this.notify(db, m.creatorId, 'mission_update', 'Mission Complete', `${this.name(db, a.assigneeId)} hat „${m.title}“ abgeschlossen`, { mission_id: m.id, assignment_id: a.id })
+      this.notify(db, m.creatorId, 'mission_update', 'Mission geschafft', `${this.name(db, a.assigneeId)} hat „${m.title}“ abgeschlossen`, { mission_id: m.id, assignment_id: a.id })
       this.systemMessage(db, m.creatorId, a.assigneeId, `MISSION COMPLETE · ${m.title}`, m.id)
     }
     const result: RewardResult = {
@@ -562,7 +565,7 @@ export class DemoBackend implements Backend {
       creatorNote,
       creatorId: m.creatorId,
     }
-    this.notify(db, a.assigneeId, 'mission_complete', 'Mission Complete', m.title, { ...result, missionId: m.id, assignmentId: a.id })
+    this.notify(db, a.assigneeId, 'mission_complete', 'Mission geschafft', m.title, { ...result, missionId: m.id, assignmentId: a.id })
     return result
   }
 
@@ -571,7 +574,7 @@ export class DemoBackend implements Backend {
       .filter((a) => a.missionId === m.id && a.assigneeId !== m.creatorId)
       .forEach((a) => {
         this.postMessage(db, this.dm(db, m.creatorId, a.assigneeId), m.creatorId, 'mission', m.title, { missionId: m.id })
-        this.notify(db, a.assigneeId, 'mission_new', 'New Mission Available', `${this.name(db, m.creatorId)}: ${m.title}`, { mission_id: m.id, assignment_id: a.id })
+        this.notify(db, a.assigneeId, 'mission_new', 'Neue Mission', `${this.name(db, m.creatorId)}: ${m.title}`, { mission_id: m.id, assignment_id: a.id })
         if (a.assigneeId === DEMO_BOT_ID) this.botAccept(a.id)
       })
   }
@@ -1126,7 +1129,7 @@ export class DemoBackend implements Backend {
       granted: null,
     })
     this.postMessage(db, this.dm(db, DEMO_BOT_ID, target), DEMO_BOT_ID, 'mission', m.title, { missionId: m.id })
-    this.notify(db, target, 'mission_new', 'New Mission Available', `Nova: ${m.title}`, { mission_id: m.id })
+    this.notify(db, target, 'mission_new', 'Neue Mission', `Nova: ${m.title}`, { mission_id: m.id })
   }
   private acceptConnection(db: DB, c: DB['connections'][number]) {
     c.status = 'accepted'
@@ -1219,6 +1222,19 @@ export class DemoBackend implements Backend {
   }
   async deleteLocation(id: string) {
     this.tx((db, me) => (db.locations = db.locations.filter((l) => !(l.id === id && l.ownerId === me))))
+  }
+  // Demo: there is no push server, so "push" means a local system notification
+  // from this browser – the same display path a real push takes on the device.
+  async registerPush(sub: PushDevice) {
+    localStorage.setItem(DEMO_PUSH_KEY, sub.endpoint)
+  }
+  async unregisterPush() {
+    localStorage.removeItem(DEMO_PUSH_KEY)
+  }
+  async sendTestPush() {
+    if (!localStorage.getItem(DEMO_PUSH_KEY)) throw new GameError('Auf diesem Gerät ist Push nicht aktiviert')
+    await localPush({ title: 'Funkcheck (Demo)', body: 'So sieht eine Push-Nachricht auf diesem Gerät aus.', url: '#/', tag: 'test' })
+    return 1
   }
   async markNotificationsRead(ids: string[]) {
     const db = this.read()

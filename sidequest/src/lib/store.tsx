@@ -138,7 +138,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             sfx.message()
             const who = m.senderId ? s.profiles[m.senderId]?.playerName ?? 'Nachricht' : 'System'
             toast({
-              title: `Incoming Message · ${who}`,
+              title: `Neue Nachricht · ${who}`,
               body: m.kind === 'image' ? '📷 Foto' : m.kind === 'location' ? '📍 Standort' : m.body,
               tone: 'message',
               action: () => navigate(`chat/${c.id}`),

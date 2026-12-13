@@ -12,7 +12,8 @@ let step = 0
 const ok = (m) => console.log(`✓ ${String(++step).padStart(2, '0')} ${m}`)
 const assert = (c, m) => { if (!c) throw new Error('Assertion failed: ' + m) }
 
-const browser = await chromium.launch()
+// full Chromium (not the headless shell): the shell has no notification support
+const browser = await chromium.launch({ channel: 'chromium' })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
 await ctx.route(/openfreemap|nominatim|tile\.openstreetmap|overpass/, (r) => r.abort())
 const P = await ctx.newPage()
@@ -67,6 +68,15 @@ try {
   const mine = Object.entries(d.settings).find(([id]) => id !== 'demo-nova' && d.settings[id].discoverable === false)
   assert(mine && mine[1].acceptMissions === false, 'privacy switches stored')
   ok('Privatsphäre-Schalter gespeichert')
+
+  await ctx.grantPermissions(['notifications'])
+  await P.evaluate(() => navigator.serviceWorker.ready)
+  await P.getByRole('switch', { name: /Push auf diesem Gerät/ }).click()
+  await P.getByRole('button', { name: 'Test-Push senden' }).click()
+  await P.getByText('Test-Push gesendet').waitFor({ timeout: 5000 })
+  const shown = await P.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title))
+  assert(shown.includes('Funkcheck (Demo)'), 'system notification shown: ' + shown)
+  ok('Push eingeschaltet, Test-Push als Systembenachrichtigung angekommen')
 
   await P.goto(URL_)
   await P.waitForTimeout(800)

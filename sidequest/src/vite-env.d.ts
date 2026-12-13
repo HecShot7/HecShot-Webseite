@@ -7,4 +7,5 @@ interface ImportMetaEnv {
   readonly VITE_GEOCODER_URL?: string
   readonly VITE_OVERPASS_URL?: string
   readonly VITE_BUNDLED_MAP?: string
+  readonly VITE_VAPID_PUBLIC_KEY?: string
 }

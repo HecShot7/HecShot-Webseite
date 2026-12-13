@@ -497,7 +497,7 @@ function MissionBubble({ missionId, mine, fallback }: { missionId: string; mine:
             <MissionGlyph type={m.type} size={32} />
             <div className="min-w-0">
               <div className="label !text-[0.6rem]" style={{ color: t.color }}>
-                {mine ? 'Mission gesendet' : 'Incoming Mission'}
+                {mine ? 'Mission gesendet' : 'Neue Mission'}
               </div>
               <div className="display truncate text-xl">{m.title}</div>
             </div>

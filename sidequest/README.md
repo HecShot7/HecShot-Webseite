@@ -17,23 +17,46 @@ To play both sides yourself, open a second tab and use *Einstellungen → Demo-M
 
 ## Production with Supabase
 
-1. Create a Supabase project and run the migration, either with `supabase db push` or by pasting `supabase/migrations/20261209000000_core_game.sql` into the SQL editor.
+1. Create a Supabase project and apply all migrations: `supabase link` then `supabase db push` (or paste every file in `supabase/migrations/` into the SQL editor, in name order).
 2. Under Auth, enable email/password. Set the Site URL to your deployment URL.
 3. Copy `.env.example` to `.env.local`, then fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Only the public anon key goes there, never the service-role key.
 4. Run `npm run build` and deploy `dist/` as static files. Any HTTPS host works; routing is hash-based.
+5. Optional, but recommended: set up push notifications (below).
 
 Supabase creates the realtime publication and the private storage buckets (`avatars`, `mission-media`, `chat-media`) in the same migration.
-Rewards, caps and level curves live in `public.game_config` and can be adjusted there.
+Rewards, daily caps and level curves live in `public.game_config` and can be adjusted there.
+
+### Push notifications
+
+The database decides what is pushed (each player's switches, quiet hours, muted chats, blocks) and queues it in `push_outbox`. The edge function `push-dispatch` sends it.
+
+```bash
+npx web-push generate-vapid-keys            # once; keep the private key secret
+supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=mailto:you@example.com \
+  PUSH_DISPATCH_SECRET=$(openssl rand -hex 32)
+supabase functions deploy push-dispatch
+```
+
+Put the public key into `.env.local` as `VITE_VAPID_PUBLIC_KEY` and rebuild. Then, in the SQL editor, let the database wake the function right away (needs the `pg_net` extension) and add a once-a-minute safety net (needs `pg_cron`):
+
+```sql
+select vault.create_secret('https://<project>.supabase.co/functions/v1/push-dispatch', 'push_dispatch_url');
+select vault.create_secret('<the PUSH_DISPATCH_SECRET from above>', 'push_dispatch_secret');
+select cron.schedule('push-dispatch', '* * * * *', $$ select public.push_kick() $$);
+```
+
+Without these steps nothing breaks: the in-game notifications work as before, and the push switch in the settings says that push isn't set up yet.
 
 ## Tests
 
 ```bash
+npm run check          # typecheck, lint, unit tests, database tests
 npm test               # rules (vitest)
-npm run test:db        # full gameplay loop and security tests against a real Postgres (needs a local postgres binary)
-npm run build && npx vite preview --port 4173 &
-npm run test:e2e       # two-tab demo loop with Playwright; screenshots go to test-results/
-npm run test:e2e:shop  # shop: demo credits → buy → auto-equip → level lock
+npm run test:db        # gameplay loop, security, anti-farm and push tests against a real Postgres (needs a local postgres binary)
+npm run build && npm run test:e2e:all   # every Playwright flow against the production build; screenshots go to test-results/
 ```
+
+CI (`.github/workflows/sidequest.yml`) runs all of the above on every push.
 
 ## Structure
 

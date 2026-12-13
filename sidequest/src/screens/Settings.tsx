@@ -1,25 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { useGame, useSnap } from '../lib/store'
 import { back } from '../lib/router'
 import { Icon } from '../components/Icon'
 import { Segmented, Toggle, useConfirm } from '../components/ui'
 import { hasLocationConsent, setLocationConsent } from '../lib/geo'
-import { DemoBackend } from '../lib/backend/demo'
+import { DEMO_PUSH_KEY, DemoBackend } from '../lib/backend/demo'
+import { vapidPublicKey } from '../lib/backend/config'
+import { currentSubscription, pushPermission, pushSupport, subscribe, unsubscribe } from '../lib/push'
 import type { NotificationPrefKey, UserSettings } from '../lib/types'
 import { ATTRIBUTION } from '../map/style'
 import { ACCENTS, resetPrefs, setPrefs, usePrefs, type Prefs } from '../lib/prefs'
 import { sfx } from '../lib/sfx'
 
 const PREF_LABEL: Record<NotificationPrefKey, string> = {
-  mission_new: 'New Mission Available',
+  mission_new: 'Neue Missionen',
   mission_update: 'Missions-Updates',
-  message: 'Incoming Message',
-  mission_complete: 'Mission Complete',
-  level_up: 'Level Up',
+  message: 'Nachrichten',
+  mission_complete: 'Mission geschafft',
+  level_up: 'Level-Aufstieg',
   connection: 'Crew-Anfragen',
-  duo_level: 'Duo Level Increased',
-  achievement: 'Achievement Unlocked',
+  duo_level: 'Duo-Level',
+  achievement: 'Erfolge',
 }
 
 export function Settings() {
@@ -159,6 +161,7 @@ export function Settings() {
           <Group title="Benachrichtigungen">
             <Toggle label="Benachrichtigungen" hint="Hinweise im Spiel – komplett aus, wenn deaktiviert" checked={s.settings.notificationsEnabled} onChange={(v) => set({ notificationsEnabled: v })} />
             <div className={s.settings.notificationsEnabled ? '' : 'pointer-events-none opacity-40'}>
+              <PushCard />
               {(Object.keys(PREF_LABEL) as NotificationPrefKey[]).map((k) => (
                 <Toggle key={k} label={PREF_LABEL[k]} checked={s.settings.notificationPrefs[k] ?? true} onChange={(v) => set({ notificationPrefs: { ...s.settings.notificationPrefs, [k]: v } })} />
               ))}
@@ -265,6 +268,79 @@ export function Settings() {
       </div>
       {confirm.node}
     </motion.div>
+  )
+}
+
+/** Web Push on this device: on/off, a test push, and honest hints where it can't work. */
+function PushCard() {
+  const { backend, mode, toast } = useGame()
+  const demo = mode === 'demo'
+  const support = pushSupport()
+  const [on, setOn] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [perm, setPerm] = useState(pushPermission)
+
+  useEffect(() => {
+    if (support !== 'ok') return setOn(false)
+    if (demo) return setOn(!!localStorage.getItem(DEMO_PUSH_KEY) && pushPermission() === 'granted')
+    void currentSubscription().then((sub) => setOn(!!sub))
+  }, [demo, support])
+
+  const run = async (fn: () => Promise<void>) => {
+    if (busy || !backend) return
+    setBusy(true)
+    try {
+      await fn()
+    } catch (e) {
+      toast({ title: e instanceof Error ? e.message : 'Hat nicht geklappt', tone: 'error' })
+    } finally {
+      setPerm(pushPermission())
+      setBusy(false)
+    }
+  }
+  const toggle = (v: boolean) =>
+    run(async () => {
+      if (v) {
+        if (!demo && !vapidPublicKey()) throw new Error('Push ist für diese Installation noch nicht eingerichtet')
+        await backend!.registerPush(await subscribe(demo ? '' : vapidPublicKey()))
+        setOn(true)
+        toast({ title: 'Push ist an', body: 'Du bekommst Missionen, Nachrichten und Erfolge auf den Sperrbildschirm.', tone: 'success' })
+      } else {
+        const endpoint = demo ? localStorage.getItem(DEMO_PUSH_KEY) : await unsubscribe()
+        if (endpoint) await backend!.unregisterPush(endpoint)
+        setOn(false)
+      }
+    })
+  const test = () =>
+    run(async () => {
+      const n = await backend!.sendTestPush()
+      toast({ title: demo ? 'Test-Push gesendet' : `Test-Push an ${n} ${n === 1 ? 'Gerät' : 'Geräte'} unterwegs`, tone: 'info' })
+    })
+
+  const hint =
+    support === 'ios-install'
+      ? 'Auf iPhone und iPad: erst über „Teilen → Zum Home-Bildschirm“ installieren, dann hier einschalten.'
+      : support === 'frame'
+        ? 'In dieser Vorschau nicht verfügbar – öffne SIDEQUEST direkt im Browser.'
+        : support === 'unsupported'
+          ? 'Dieser Browser unterstützt keine Push-Nachrichten.'
+          : perm === 'denied' && !on
+            ? 'Im Browser blockiert – erlaube Benachrichtigungen in den Website-Einstellungen.'
+            : demo
+              ? 'Demo: Benachrichtigungen kommen lokal von diesem Browser, nicht von einem Server.'
+              : 'Auf den Sperrbildschirm, auch wenn SIDEQUEST zu ist. Ruhezeiten und die Schalter unten gelten.'
+
+  return (
+    <div className="py-1">
+      <div className={support === 'ok' && !busy ? '' : 'pointer-events-none opacity-60'}>
+        <Toggle label="Push auf diesem Gerät" hint={hint} checked={!!on} onChange={(v) => void toggle(v)} />
+      </div>
+      {on && (
+        <button className="btn btn-ghost mb-3 w-full" disabled={busy} onClick={() => void test()}>
+          <Icon name="bell" size={17} /> Test-Push senden
+        </button>
+      )}
+    </div>
   )
 }
 

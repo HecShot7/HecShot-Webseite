@@ -85,8 +85,21 @@ export interface Backend {
 
   markNotificationsRead(ids: string[]): Promise<void>
 
+  /** Web Push: this device's subscription, stored server-side for the dispatcher */
+  registerPush(sub: PushDevice): Promise<void>
+  unregisterPush(endpoint: string): Promise<void>
+  /** sends a test push to all of the player's devices; returns how many */
+  sendTestPush(): Promise<number>
+
   exportData(): Promise<unknown>
   deleteAccount(): Promise<void>
+}
+
+export interface PushDevice {
+  endpoint: string
+  p256dh: string
+  auth: string
+  device: string
 }
 
 export class GameError extends Error {}

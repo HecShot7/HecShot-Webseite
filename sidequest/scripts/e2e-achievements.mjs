@@ -70,13 +70,13 @@ try {
   await P.evaluate(() => window.dispatchEvent(new Event('focus')))
   await P.goto(URL_ + '#/settings')
   await P.getByRole('heading', { name: 'Einstellungen' }).waitFor()
-  await P.getByText('Achievement Unlocked').waitFor()
+  await P.getByRole('switch', { name: 'Erfolge', exact: true }).waitFor()
   // any write runs the check: toggle a setting twice
-  const t = P.getByRole('switch', { name: 'Achievement Unlocked' })
+  const t = P.getByRole('switch', { name: 'Erfolge', exact: true })
   await t.click(); await P.waitForTimeout(300); await t.click(); await P.waitForTimeout(300)
   d = await db()
   assert((d.achievements[me] ?? []).some((a) => a.id === 'hustler'), '10 missions → Macher')
-  ok('Benachrichtigung „Achievement Unlocked“ einstellbar, Macher freigeschaltet')
+  ok('Benachrichtigung „Erfolge“ einstellbar, Macher freigeschaltet')
 
   await P.goto(URL_ + '#/erfolge')
   await P.getByRole('radio', { name: /Macher/ }).click()

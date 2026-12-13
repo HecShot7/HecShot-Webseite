@@ -22,4 +22,10 @@ for (const [file, size, pad] of [
   await page.screenshot({ path: out(file), omitBackground: false })
   console.log('✓', file)
 }
+// monochrome status-bar badge for push notifications (Android draws only the alpha channel)
+const badge = readFileSync(new URL('../public/icons/badge.svg', import.meta.url), 'utf8')
+await page.setViewportSize({ width: 96, height: 96 })
+await page.setContent(`<body style="margin:0;background:transparent">${badge.replace('<svg', '<svg width="96" height="96"')}</body>`)
+await page.screenshot({ path: out('badge-96.png'), omitBackground: true })
+console.log('✓ badge-96.png')
 await browser.close()

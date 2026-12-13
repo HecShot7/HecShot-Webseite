@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useGame } from './lib/store'
 import { navigate, useRoute } from './lib/router'
 import { prefs } from './lib/prefs'
+import { syncPush } from './lib/push'
+import { vapidPublicKey } from './lib/backend/config'
 import { Auth, Boot, Loading } from './screens/Boot'
 import { World } from './screens/World'
 import { BottomNav, OfflineBanner, Toasts, type Tab } from './components/Chrome'
@@ -62,6 +64,11 @@ function Root({ children }: { children: React.ReactNode }) {
 
 function Shell() {
   const route = useRoute()
+  const { backend, mode } = useGame()
+  useEffect(() => {
+    if (!backend || mode === 'demo') return
+    return syncPush((d) => backend.registerPush(d), vapidPublicKey())
+  }, [backend, mode])
   const [head, id] = route.path
   const tab: Tab = (TABS as string[]).includes(head) ? (head as Tab) : 'world'
   const overlay = head === 'mission' || head === 'new' || head === 'chat' || head === 'settings' || head === 'shop' || head === 'board' || head === 'erfolge' ? head : null

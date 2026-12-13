@@ -48,3 +48,41 @@ self.addEventListener('fetch', (e) => {
     ),
   )
 })
+
+// ---------------------------------------------------------------- Web Push
+// Payload (encrypted to this device by the Web Push protocol): { title, body, url, tag }
+self.addEventListener('push', (e) => {
+  let data = {}
+  try { data = e.data ? e.data.json() : {} } catch { data = { body: e.data ? e.data.text() : '' } }
+  const title = data.title || 'SIDEQUEST'
+  e.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || '',
+      tag: data.tag || 'sidequest',
+      renotify: !!data.tag && data.tag.startsWith('chat-'),
+      icon: './icons/icon-192.png',
+      badge: './icons/badge-96.png',
+      data: { url: typeof data.url === 'string' && data.url.startsWith('#/') ? data.url : '#/' },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const target = new URL('./' + (e.notification.data?.url || '#/'), self.registration.scope).href
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const win = wins.find((w) => w.url.startsWith(self.registration.scope))
+      if (win) return win.focus().then((w) => w.navigate ? w.navigate(target) : w)
+      return self.clients.openWindow(target)
+    }),
+  )
+})
+
+// the browser rotated the subscription: tell the open app to register the new one
+self.addEventListener('pushsubscriptionchange', (e) => {
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then((wins) => wins.forEach((w) => w.postMessage({ type: 'push-resubscribe' }))),
+  )
+})

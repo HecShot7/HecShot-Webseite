@@ -167,7 +167,7 @@ function Overlay({ r, onDone }: { r: RewardResult; onDone(): void }) {
         ) : (
           <motion.div key="l" className="relative" initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', damping: 12 }}>
             <motion.div className="absolute top-1/2 left-1/2 -z-10 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold/25 blur-3xl" animate={{ scale: [1, 1.2, 1] }} transition={{ repeat: Infinity, duration: 2.4 }} />
-            <div className="label !text-gold">Level Up</div>
+            <div className="label !text-gold">Level-Aufstieg</div>
             <div className="display mt-2 text-[9rem] leading-none text-gold" style={{ textShadow: '0 0 40px rgb(242 206 131 / .7)' }}>
               {r.levelAfter}
             </div>

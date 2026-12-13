@@ -109,7 +109,7 @@ select t.ok((select payload->>'creatorNote' from public.notifications where type
 select t.ok((select bond_points from public.connections where id = t.v('conn')) = 10, 'B sees bond 10');
 select set_config('request.jwt.claim.sub', current_setting('t.a'), false);
 select t.ok((select bond_points from public.connections where id = t.v('conn')) = 10 and (select shared_missions from public.connections where id = t.v('conn')) = 1, 'A sees bond 10 / 1 shared mission');
-select t.ok((select count(*) from public.notifications where type = 'mission_update' and title = 'Mission Complete') = 1, 'A notified about completion');
+select t.ok((select count(*) from public.notifications where type = 'mission_update' and title = 'Mission geschafft') = 1, 'A notified about completion');
 
 -- ------------------------------------------------------------- self missions, GPS & caps
 select t.fails($$select public.create_mission(jsonb_build_object('title','Weltrekord','difficulty','epic','recipientIds', jsonb_build_array(t.v('a'))))$$, 'höchstens');

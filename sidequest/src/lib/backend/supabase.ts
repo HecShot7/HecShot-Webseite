@@ -28,7 +28,7 @@ import type {
   Transaction,
   UserSettings,
 } from '../types'
-import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type SubmitResult } from './types'
+import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type PushDevice, type SubmitResult } from './types'
 import { compressToBlob } from '../image'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -522,6 +522,17 @@ export class SupabaseBackend implements Backend {
   async markNotificationsRead(ids: string[]) {
     if (!ids.length) return
     await this.sb.from('notifications').update({ read_at: new Date().toISOString() }).in('id', ids)
+  }
+
+  // ------------------------------------------------------------------ push
+  async registerPush(sub: PushDevice) {
+    await this.call('register_push', { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth, p_device: sub.device })
+  }
+  async unregisterPush(endpoint: string) {
+    await this.call('unregister_push', { p_endpoint: endpoint })
+  }
+  async sendTestPush() {
+    return (await this.call('send_test_push')) as number
   }
 
   // ------------------------------------------------------------------ privacy

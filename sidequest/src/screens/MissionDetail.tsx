@@ -479,7 +479,7 @@ function CompleteSheet({ open, onClose, mission: m, assignment: a }: { open: boo
           </div>
         ) : (
           <button className="btn btn-primary w-full !py-4" disabled={busy || (needsPhoto && !photo) || (m.completionMethod === 'value' && !value)} onClick={() => submit()}>
-            {busy ? 'Wird übertragen …' : m.completionMethod === 'creator' && !isSelf ? 'Zur Bestätigung senden' : 'Mission Complete'}
+            {busy ? 'Wird übertragen …' : m.completionMethod === 'creator' && !isSelf ? 'Zur Bestätigung senden' : 'Jetzt abschließen'}
           </button>
         )}
       </div>
