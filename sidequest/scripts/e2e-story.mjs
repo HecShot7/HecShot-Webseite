@@ -114,6 +114,36 @@ try {
   assert(d.tx.filter((t) => t.sourceType === 'story').length === 2, 'no double booking after reload')
   ok('Nach Neustart: Akt 2 aktiv, keine Doppelbuchung')
 
+  // crew coup: own missions + Nova's count toward one weekly goal
+  await P.goto(URL_ + '#/crew')
+  const coup = P.getByTestId('coup')
+  await coup.waitFor()
+  d = await db()
+  const goal = 4 + 3 * 1
+  assert((await coup.innerText()).includes(`2\n / ${goal}`) || (await coup.innerText()).includes(`2 / ${goal}`), 'coup shows 2/' + goal + ': ' + (await coup.innerText()))
+  assert(!(await coup.getByRole('button', { name: 'Beute kassieren' }).count()), 'not claimable yet')
+  await shot('story-04-coup')
+  ok(`Crew-Coup: 2 von ${goal} (Tutorial + Check-in), noch nicht kassierbar`)
+
+  // Nova finishes five missions this week (simulated crew activity in the demo store)
+  await P.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('sq-demo-db-v1'))
+    for (let i = 0; i < 5; i++) d.completions.push({ id: 'nova-c' + i, assignmentId: 'x', userId: 'demo-nova', creatorId: 'demo-nova', xp: 40, credits: 20, bond: 0, capped: false, createdAt: new Date().toISOString() })
+    localStorage.setItem('sq-demo-db-v1', JSON.stringify(d))
+  })
+  await P.reload()
+  const before2 = (await db()).profiles['demo-player'].credits
+  await coup.getByRole('button', { name: 'Beute kassieren' }).click()
+  await coup.getByText('Beute kassiert').waitFor()
+  d = await db()
+  assert(d.profiles['demo-player'].credits === before2 + 110, `+110 credits (${before2} → ${d.profiles['demo-player'].credits})`)
+  assert(d.tx.filter((t) => t.sourceType === 'coup').length === 2, 'coup booked once')
+  await P.reload()
+  await coup.getByText('Beute kassiert').waitFor()
+  assert((await db()).tx.filter((t) => t.sourceType === 'coup').length === 2, 'no double booking')
+  await shot('story-05-coup-claimed')
+  ok('Crew-Coup geschafft: +80 XP, +110 Credits, einmalig')
+
   assert(!errors.length, 'Keine Fehler: ' + errors.join(' | '))
   console.log('\n✓ story flow passed')
 } catch (e) {

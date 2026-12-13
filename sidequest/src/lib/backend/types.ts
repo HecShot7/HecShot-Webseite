@@ -26,6 +26,8 @@ export interface ProfilePatch {
 
 export type StoryClaim = { act: number; xp: number; credits: number; levelBefore: number; levelAfter: number } | { alreadyClaimed: true }
 
+export type CoupClaim = { xp: number; credits: number; levelBefore: number; levelAfter: number } | { alreadyClaimed: true }
+
 export type SubmitResult = RewardResult | { status: 'awaiting_confirmation'; waitingFor?: number }
 
 export interface OutgoingMessage {
@@ -55,6 +57,8 @@ export interface Backend {
   buyItem(itemId: string): Promise<{ credits: number }>
   /** closes a story act once its goals are met; rewards are booked by the server */
   claimStoryAct(act: number): Promise<StoryClaim>
+  /** claims this week's crew coup once the shared goal is reached */
+  claimCrewCoup(): Promise<CoupClaim>
   uploadAvatar(file: Blob): Promise<void>
   removeAvatar(): Promise<void>
   updateSettings(patch: Partial<UserSettings>): Promise<void>

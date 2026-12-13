@@ -38,12 +38,13 @@ import type {
   Transaction,
   UserSettings,
 } from '../types'
-import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type PushDevice, type StoryClaim, type SubmitResult } from './types'
+import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type PushDevice, type StoryClaim, type CoupClaim, type SubmitResult } from './types'
 import { localPush } from '../push'
 import { compressImage } from '../image'
 import { ACHIEVEMENT, reached, type AchievementStats } from '../../game/achievements'
 import { DEFAULT_LOOK, normalizeLook } from '../../game/look'
 import { ACT, actReady } from '../../game/story'
+import { addDays, coupTerms, weekStart, type CoupState } from '../../game/coup'
 import { canWear, DEFAULT_AVATAR, ITEM, normalizeAvatar, SLOTS, type AvatarConfig, type UnlockProgress, lockReason } from '../../game/wardrobe'
 
 const DB_KEY = 'sq-demo-db-v1'
@@ -82,6 +83,8 @@ interface DB {
   achievements: Record<string, { id: string; unlockedAt: string }[]>
   /** finished story acts, per player (mirrors player_story) */
   story: Record<string, number[]>
+  /** claimed crew coups, week (Monday) per player (mirrors crew_coups) */
+  coups: Record<string, string[]>
 }
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -121,6 +124,7 @@ function emptyDb(): DB {
     items: {},
     achievements: {},
     story: {},
+    coups: {},
   }
 }
 
@@ -184,6 +188,7 @@ export class DemoBackend implements Backend {
         p.title ??= null
       }
       db.story ??= {}
+      db.coups ??= {}
       for (const st of Object.values(db.settings)) st.notificationPrefs.achievement ??= true
       return db
     } catch {
@@ -388,6 +393,7 @@ export class DemoBackend implements Backend {
       achievementStats: this.achievementStats(db, me),
       story: [...(db.story[me] ?? [])].sort((a, b) => a - b),
       territory: this.territory(db, me),
+      coup: this.coupState(db, me),
     }
   }
 
@@ -429,6 +435,41 @@ export class DemoBackend implements Backend {
       cells.set(`${i}:${j}`, cell)
     }
     return [...cells.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  }
+
+  // ------------------------------------------------------------------ crew coup (mirrors 20261218000000_crew_coup.sql)
+  private coupState(db: DB, user: string): CoupState {
+    const tz = db.settings[user]?.timezone
+    const week = weekStart(localDate(new Date(), tz))
+    const end = addDays(week, 7)
+    const crew = db.connections
+      .filter((c) => c.status === 'accepted' && (c.requesterId === user || c.addresseeId === user))
+      .map((c) => (c.requesterId === user ? c.addresseeId : c.requesterId))
+    const done = db.completions.filter((c) => {
+      if (c.xp <= 0 || (c.userId !== user && !crew.includes(c.userId))) return false
+      const d = localDate(new Date(c.createdAt), tz)
+      return d >= week && d < end
+    })
+    return {
+      ...coupTerms(crew.length),
+      week,
+      endsAt: new Date(end + 'T00:00:00').toISOString(),
+      crew: crew.length,
+      total: done.length,
+      mine: done.filter((c) => c.userId === user).length,
+      claimed: (db.coups[user] ?? []).includes(week),
+    }
+  }
+  async claimCrewCoup(): Promise<CoupClaim> {
+    return this.tx((db, me) => {
+      const st = this.coupState(db, me)
+      if (st.claimed) return { alreadyClaimed: true as const }
+      if (st.mine < 1) throw new GameError('Du musst selbst mindestens eine Mission beitragen')
+      if (st.total < st.goal) throw new GameError('Coup noch nicht geschafft')
+      ;(db.coups[me] ??= []).push(st.week)
+      const lv = this.book(db, me, st.xp, st.credits, 'coup', `coup:${st.week}`, `Crew-Coup ${st.week}`)
+      return { xp: st.xp, credits: st.credits, levelBefore: lv.levelBefore, levelAfter: lv.levelAfter }
+    })
   }
 
   // ------------------------------------------------------------------ story (mirrors 20261217000000_story.sql)

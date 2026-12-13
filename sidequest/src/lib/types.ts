@@ -2,6 +2,7 @@ import type { AchievementStats } from '../game/achievements'
 import type { Difficulty, SkillKey } from '../game/config'
 import type { AvatarConfig } from '../game/wardrobe'
 import type { Look } from '../game/look'
+import type { CoupState } from '../game/coup'
 
 export type MissionType =
   | 'story'
@@ -268,6 +269,8 @@ export interface Snapshot {
   story: number[]
   /** own uncovered ~200 m blocks: [lat index, lng index, check-ins] (index × 0.002°) */
   territory: [number, number, number][]
+  /** this week's crew coup (computed by the server) */
+  coup: CoupState
 }
 
 export interface RewardResult {

@@ -10,6 +10,7 @@ import { DIFFICULTIES, DIFFICULTY_LABEL, SKILLS, SKILL_LABEL, type Difficulty, t
 import type { QuestFrequency, RecurringQuest } from '../lib/types'
 import { sfx } from '../lib/sfx'
 import { usePrefs } from '../lib/prefs'
+import { CoupCard } from '../components/CoupCard'
 import { QUEST_IDEAS, type QuestIdea } from '../game/questIdeas'
 
 type Tab = 'active' | 'daily' | 'sent' | 'log'
@@ -66,6 +67,7 @@ export function Quests() {
         <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} className="space-y-6 px-4">
           {tab === 'active' && (
             <>
+              <CoupCard compact />
               {invites.length > 0 && (
                 <Section title="Neue Einladungen" accent>
                   {invites.map((m) => (

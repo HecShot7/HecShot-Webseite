@@ -11,6 +11,7 @@ import { DEMO_BOT_CODE } from '../lib/backend/demo'
 import { timeAgo } from '../lib/format'
 import { sfx } from '../lib/sfx'
 import { ACHIEVEMENT, TIER_COLOR } from '../game/achievements'
+import { CoupCard } from '../components/CoupCard'
 
 export const CONNECTION_LABEL: Record<ConnectionType, string> = { partner: 'Partner', friend: 'Freunde', family: 'Familie', crew: 'Crew' }
 
@@ -54,6 +55,7 @@ export function Crew() {
     <div className="screen haze">
       <Header kicker="Verbindungen" title="Crew" />
       <div className="space-y-6 px-4">
+        <CoupCard />
         {/* invite */}
         <div className="panel relative overflow-hidden rounded-[26px] p-5">
           <div className="absolute -top-16 -right-10 h-40 w-40 rounded-full bg-pink/20 blur-3xl" />
