@@ -278,7 +278,7 @@ export class SupabaseBackend implements Backend {
       sound: s?.sound ?? true,
       haptics: s?.haptics ?? true,
       notificationsEnabled: s?.notifications_enabled ?? true,
-      notificationPrefs: { ...DEFAULT_PREFS, ...(s?.notification_prefs ?? {}) },
+      notificationPrefs: { ...DEFAULT_PREFS, ...s?.notification_prefs },
       quietStart: s?.quiet_start?.slice(0, 5) ?? null,
       quietEnd: s?.quiet_end?.slice(0, 5) ?? null,
       timezone: s?.timezone ?? 'Europe/Berlin',
@@ -327,7 +327,7 @@ export class SupabaseBackend implements Backend {
       selfXpToday,
       ownedItems: (this.must(wardrobe) as Row[]).map((r) => r.item_id as string),
       achievements: (this.must(earned) as Row[]).map((r) => ({ id: r.achievement_id as string, unlockedAt: r.unlocked_at as string })),
-      achievementStats: { ...EMPTY_STATS, ...((this.must(achStats) as Partial<AchievementStats> | null) ?? {}) },
+      achievementStats: { ...EMPTY_STATS, ...(this.must(achStats) as Partial<AchievementStats> | null) },
     }
   }
 

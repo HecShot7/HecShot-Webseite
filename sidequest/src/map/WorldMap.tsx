@@ -291,6 +291,8 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
       cancel()
       m.remove()
       map.current = null
+      // our own marker registry, not a DOM ref: clearing the live map is intended
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       markers.current.clear()
     }
   }, [])
