@@ -1,5 +1,6 @@
 import { SPOT, SPOT_CATS, type SpotCat } from '../game/spotMeta'
 import { distanceM } from '../game/rules'
+import { osmLookup } from './osm'
 
 /**
  * Hotspots: real places around the player from OpenStreetMap (Overpass API).
@@ -86,9 +87,11 @@ export async function fetchSpots(lat: number, lng: number, radius = 1800): Promi
   const ctl = new AbortController()
   const t = window.setTimeout(() => ctl.abort(), 30000)
   try {
-    const res = await fetch(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: body }), signal: ctl.signal })
-    if (!res.ok) throw new Error(res.status === 429 ? 'Zu viele Anfragen – versuch es gleich nochmal.' : 'Hotspots gerade nicht erreichbar.')
-    const json = (await res.json()) as { elements: OsmElement[] }
+    const json = await osmLookup<{ elements: OsmElement[] }>('spots', { lat: lat.toFixed(5), lng: lng.toFixed(5) }, async () => {
+      const res = await fetch(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: body }), signal: ctl.signal })
+      if (!res.ok) throw new Error(res.status === 429 ? 'Zu viele Anfragen – versuch es gleich nochmal.' : 'Hotspots gerade nicht erreichbar.')
+      return res.json()
+    })
     const spots = spotsFromOverpass(json.elements ?? [], lat, lng)
     sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), spots }))
     return spots

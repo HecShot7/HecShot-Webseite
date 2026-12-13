@@ -113,3 +113,16 @@ select public.register_push('https://push.example.com/shared', repeat('j', 87), 
 reset role;
 select t.ok((select user_id from public.push_subscriptions where endpoint = 'https://push.example.com/shared') = t.v('i'), 'shared device moved to the new account');
 \echo '✓ all push tests passed'
+
+-- OSM cache: service role only, per-player rate limit
+set role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('t.h'), false);
+select t.fails($$select * from public.osm_cache$$, 'permission denied');
+select t.fails($$select public.osm_rate_ok(t.v('h'))$$, 'permission denied');
+reset role;
+set role service_role;
+select t.ok(public.osm_rate_ok(t.v('h'), 3, 100) and public.osm_rate_ok(t.v('h'), 3, 100) and public.osm_rate_ok(t.v('h'), 3, 100), 'three lookups allowed');
+select t.ok(not public.osm_rate_ok(t.v('h'), 3, 100), 'fourth lookup in a minute refused');
+select t.ok(public.osm_rate_ok(t.v('i'), 3, 100), 'limit is per player');
+reset role;
+\echo '✓ osm cache tests passed'

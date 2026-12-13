@@ -1,4 +1,0 @@
-# Supabase CLI project settings (only what differs from the defaults).
-[functions.push-dispatch]
-# called by the database and the scheduler with a shared secret, not with a user token
-verify_jwt = false

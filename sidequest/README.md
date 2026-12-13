@@ -34,7 +34,8 @@ The database decides what is pushed (each player's switches, quiet hours, muted 
 npx web-push generate-vapid-keys            # once; keep the private key secret
 supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=mailto:you@example.com \
   PUSH_DISPATCH_SECRET=$(openssl rand -hex 32)
-supabase functions deploy push-dispatch
+supabase functions deploy push-dispatch --no-verify-jwt   # it checks its own shared secret
+supabase functions deploy osm-proxy                       # cached hotspots + place search for signed-in players
 ```
 
 Put the public key into `.env.local` as `VITE_VAPID_PUBLIC_KEY` and rebuild. Then, in the SQL editor, let the database wake the function right away (needs the `pg_net` extension) and add a once-a-minute safety net (needs `pg_cron`):
@@ -45,7 +46,9 @@ select vault.create_secret('<the PUSH_DISPATCH_SECRET from above>', 'push_dispat
 select cron.schedule('push-dispatch', '* * * * *', $$ select public.push_kick() $$);
 ```
 
-Without these steps nothing breaks: the in-game notifications work as before, and the push switch in the settings says that push isn't set up yet.
+`osm-proxy` caches hotspot and search answers for all players and rate-limits each one, so the public OpenStreetMap services see a fraction of the traffic. Optional secrets: `OVERPASS_URL`, `NOMINATIM_URL` (own instances) and `OSM_CONTACT` (contact for the User-Agent). If it isn't deployed, the app falls back to the public services.
+
+Without the push steps nothing breaks: the in-game notifications work as before, and the push switch in the settings says that push isn't set up yet.
 
 ## Tests
 
@@ -54,6 +57,7 @@ npm run check          # typecheck, lint, unit tests, database tests
 npm test               # rules (vitest)
 npm run test:db        # gameplay loop, security, anti-farm and push tests against a real Postgres (needs a local postgres binary)
 npm run build && npm run test:e2e:all   # every Playwright flow against the production build; screenshots go to test-results/
+npm run test:e2e:supabase  # two players in two browsers against a real local Supabase stack (needs Docker)
 ```
 
 CI (`.github/workflows/sidequest.yml`) runs all of the above on every push.

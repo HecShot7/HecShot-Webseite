@@ -10,7 +10,7 @@ process.on('exit', stop)
 
 for (let i = 0; ; i++) {
   try { if ((await fetch(`http://localhost:${PORT}/`)).ok) break } catch { /* not up yet */ }
-  if (i > 60) { console.error('preview server did not start'); process.exit(1) }
+  if (i > 120) { console.error('preview server did not start'); process.exit(1) }
   await new Promise((r) => setTimeout(r, 500))
 }
 

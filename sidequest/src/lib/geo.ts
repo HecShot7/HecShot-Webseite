@@ -73,6 +73,8 @@ export interface GeoResult {
   lng: number
 }
 
+import { osmLookup } from './osm'
+
 const GEOCODER = import.meta.env.VITE_GEOCODER_URL || 'https://nominatim.openstreetmap.org'
 
 /** Address / place search (Nominatim, OSM). Only fired on explicit submit – no autocomplete, per usage policy. */
@@ -82,9 +84,15 @@ export async function geocode(q: string, near?: { lat: number; lng: number }): P
     const d = 0.6
     params.set('viewbox', `${near.lng - d},${near.lat + d},${near.lng + d},${near.lat - d}`)
   }
-  const res = await fetch(`${GEOCODER}/search?${params}`, { headers: { Accept: 'application/json' } })
-  if (!res.ok) throw new Error('Suche gerade nicht verfügbar')
-  const data = (await res.json()) as { display_name: string; name?: string; lat: string; lon: string }[]
+  const data = await osmLookup<{ display_name: string; name?: string; lat: string; lon: string }[]>(
+    'search',
+    near ? { q, lat: near.lat.toFixed(3), lng: near.lng.toFixed(3) } : { q },
+    async () => {
+      const res = await fetch(`${GEOCODER}/search?${params}`, { headers: { Accept: 'application/json' } })
+      if (!res.ok) throw new Error('Suche gerade nicht verfügbar')
+      return res.json()
+    },
+  )
   return data.map((d) => {
     const parts = d.display_name.split(', ')
     return { name: d.name || parts[0], detail: parts.slice(d.name ? 1 : 1, 4).join(', '), lat: Number(d.lat), lng: Number(d.lon) }
@@ -93,9 +101,11 @@ export async function geocode(q: string, near?: { lat: number; lng: number }): P
 
 export async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
   try {
-    const res = await fetch(`${GEOCODER}/reverse?format=jsonv2&zoom=17&accept-language=de&lat=${lat}&lon=${lng}`)
-    if (!res.ok) return null
-    const d = (await res.json()) as { name?: string; display_name?: string }
+    const d = await osmLookup<{ name?: string; display_name?: string } | null>('reverse', { lat: lat.toFixed(5), lng: lng.toFixed(5) }, async () => {
+      const res = await fetch(`${GEOCODER}/reverse?format=jsonv2&zoom=17&accept-language=de&lat=${lat}&lon=${lng}`)
+      return res.ok ? res.json() : null
+    })
+    if (!d) return null
     return d.name || d.display_name?.split(', ').slice(0, 2).join(', ') || null
   } catch {
     return null

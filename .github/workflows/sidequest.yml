@@ -41,3 +41,25 @@ jobs:
         with:
           name: e2e-screenshots
           path: sidequest/test-results/
+
+  supabase:
+    # the real thing: auth, PostgREST, realtime and storage policies in a local Supabase stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sidequest/package-lock.json
+      - run: npm ci
+      - name: Install browser
+        run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - name: Two players against a real Supabase stack
+        run: npm run test:e2e:supabase
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: supabase-screenshots
+          path: sidequest/test-results/

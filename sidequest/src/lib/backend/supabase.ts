@@ -30,6 +30,7 @@ import type {
 } from '../types'
 import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type PushDevice, type SubmitResult } from './types'
 import { compressToBlob } from '../image'
+import { OsmUnavailable, setOsmTransport } from '../osm'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>
@@ -48,6 +49,26 @@ export class SupabaseBackend implements Backend {
     this.sb = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true },
     })
+    if (import.meta.env.VITE_OSM_PROXY !== 'off') setOsmTransport((op, params) => this.osm(op, params))
+  }
+
+  /** OSM lookups through the cached osm-proxy edge function (falls back to the public services if it isn't deployed) */
+  private async osm(op: string, params: Record<string, string>) {
+    if (!this.uid) throw new OsmUnavailable()
+    const { data: s } = await this.sb.auth.getSession()
+    if (!s.session) throw new OsmUnavailable()
+    let res: Response
+    try {
+      res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/osm-proxy?${new URLSearchParams({ op, ...params })}`, {
+        headers: { Authorization: `Bearer ${s.session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+      })
+    } catch {
+      throw new OsmUnavailable()
+    }
+    if (res.status === 404) throw new OsmUnavailable()
+    const body = (await res.json().catch(() => null)) as { error?: string } | null
+    if (!res.ok) throw new Error(body?.error ?? 'Kartendienst gerade nicht erreichbar.')
+    return body
   }
 
   private async call<T = any>(fn: string, args: Row = {}): Promise<T> {
