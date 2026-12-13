@@ -4,7 +4,9 @@ import { AvatarArt } from '../components/Avatar'
 import { RIM, Scene } from '../components/avatar/scene'
 import type { Look } from '../game/look'
 import { ITEM, type AvatarConfig } from '../game/wardrobe'
-import { buildCharacter, type Rig } from './character'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { loadHuman, type HumanData } from './human/data'
+import { buildHuman, type HumanRig } from './human/build'
 
 export type Focus = 'body' | 'face' | 'torso'
 
@@ -31,7 +33,8 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
   const host = useRef<HTMLDivElement>(null)
   const uid = useId().replace(/:/g, '')
   const [failed, setFailed] = useState(() => typeof document === 'undefined' || !webglOk())
-  const api = useRef<{ setRig(a: AvatarConfig, l: Look): void; setFocus(f: Focus): void; setRim(c: string): void } | null>(null)
+  const [data, setData] = useState<HumanData | null>(null)
+  const api = useRef<{ setRig(d: HumanData, a: AvatarConfig, l: Look): void; setFocus(f: Focus): void; setRim(c: string): void } | null>(null)
 
   // renderer lifecycle
   useEffect(() => {
@@ -45,20 +48,28 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
       return
     }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1
     renderer.domElement.style.touchAction = interactive ? 'none' : 'auto'
     renderer.domElement.setAttribute('aria-hidden', 'true')
     el.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 30)
-    scene.add(new THREE.HemisphereLight('#FFF4F2', '#463A66', 1.5))
-    const key = new THREE.DirectionalLight('#FFE2CC', 2.2)
+    const camera = new THREE.PerspectiveCamera(26, 1, 0.02, 30)
+    // soft studio reflections for skin, metal and glass
+    const pmrem = new THREE.PMREMGenerator(renderer)
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    pmrem.dispose()
+    scene.environment = env
+    scene.environmentIntensity = 0.45
+    scene.add(new THREE.HemisphereLight('#FFF4F2', '#463A66', 0.9))
+    const key = new THREE.DirectionalLight('#FFE2CC', 2.4)
     key.position.set(1.5, 2.5, 3)
     scene.add(key)
-    const rim = new THREE.DirectionalLight('#A18AFF', 2.2)
+    const rim = new THREE.DirectionalLight('#A18AFF', 2.0)
     rim.position.set(-2.5, 1.8, -2)
     scene.add(rim)
-    const fill = new THREE.DirectionalLight('#F498C3', 0.6)
+    const fill = new THREE.DirectionalLight('#F498C3', 0.5)
     fill.position.set(-2, 0.5, 2)
     scene.add(fill)
 
@@ -88,7 +99,7 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
 
     const turntable = new THREE.Group()
     scene.add(turntable)
-    let rig: Rig | null = null
+    let rig: HumanRig | null = null
     let height = 1.8
     let headY = 1.6
     let focus: Focus = 'body'
@@ -102,8 +113,8 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
 
     const frame = () => {
       if (focus === 'face') {
-        want.target.set(0, headY - 0.01, 0)
-        want.dist = 1.55
+        want.target.set(0, headY - 0.06, 0)
+        want.dist = 1.75
       } else if (focus === 'torso') {
         want.target.set(0, headY - 0.3, 0)
         want.dist = 2.1
@@ -114,8 +125,8 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
     }
 
     api.current = {
-      setRig(a, l) {
-        const next = buildCharacter(a, l)
+      setRig(d, a, l) {
+        const next = buildHuman(d, a, l)
         if (rig) {
           turntable.remove(rig.root)
           rig.dispose()
@@ -198,8 +209,6 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
     })
     io.observe(el)
     const clock = new THREE.Clock()
-    let nextBlink = 2
-    let blink = -1
     function tick() {
       raf = 0
       if (!visible || document.hidden) return
@@ -212,24 +221,8 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
       camPos.lerp(new THREE.Vector3(0, want.target.y + dist * 0.06, dist), Math.min(1, dt * 5))
       camera.position.copy(camPos)
       camera.lookAt(target)
-      if (rig && !reduce) {
-        // idle: breathing, slight sway, glances, blinking
-        rig.chest.scale.y = 1 + Math.sin(t * 1.6) * 0.008
-        rig.head.rotation.y = Math.sin(t * 0.45) * 0.08
-        rig.head.rotation.x = Math.sin(t * 0.7) * 0.025
-        rig.arms[0].rotation.z = -0.05 + Math.sin(t * 1.6) * 0.012
-        rig.arms[1].rotation.z = 0.05 - Math.sin(t * 1.6) * 0.012
-        if (t > nextBlink && blink < 0) blink = 0
-        if (blink >= 0) {
-          blink += dt / 0.16
-          const k = blink < 0.5 ? blink * 2 : Math.max(0, 2 - blink * 2)
-          for (const l of rig.lids) l.mesh.rotation.x = l.open + (Math.max(l.open, l.closed) - l.open) * k
-          if (blink >= 1) {
-            blink = -1
-            nextBlink = t + 2.5 + Math.random() * 3
-          }
-        }
-      }
+      // idle: breathing, sway, glances, blinking (a still pose with reduced motion)
+      rig?.animate(reduce ? 0 : t, reduce ? 0 : dt)
       renderer.render(scene, camera)
       raf = requestAnimationFrame(tick)
     }
@@ -249,6 +242,7 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
       document.removeEventListener('visibilitychange', vis)
       cv.removeEventListener('webglcontextlost', lost)
       rig?.dispose()
+      env.dispose()
       shadowTex.dispose()
       shadow.geometry.dispose()
       ring.geometry.dispose()
@@ -260,19 +254,35 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
     }
   }, [failed, interactive])
 
+  // the body model (~1 MB) loads once and is shared by every stage
+  useEffect(() => {
+    if (failed || data) return
+    let live = true
+    loadHuman().then(
+      (d) => live && setData(d),
+      (e) => {
+        console.error(e)
+        if (live) setFailed(true)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [failed, data])
+
   // rebuild when the character changes (coalesced to one per frame while dragging sliders)
   useEffect(() => {
-    if (failed) return
+    if (failed || !data) return
     const id = requestAnimationFrame(() => {
       try {
-        api.current?.setRig(avatar, look)
+        api.current?.setRig(data, avatar, look)
       } catch (e) {
         console.error(e)
         setFailed(true)
       }
     })
     return () => cancelAnimationFrame(id)
-  }, [avatar, look, failed])
+  }, [avatar, look, failed, data])
   useEffect(() => api.current?.setFocus(focus), [focus, failed])
   useEffect(() => api.current?.setRim(RIM[avatar.scene] ?? '#F498C3'), [avatar.scene, failed])
 
@@ -282,7 +292,18 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
       <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden>
         <Scene item={sceneItem} uid={`st${uid}`} />
       </svg>
-      {failed ? <AvatarArt config={avatar} className="relative h-full w-full" /> : <div ref={host} className="absolute inset-0" data-testid="stage3d" />}
+      {failed ? (
+        <AvatarArt config={avatar} className="relative h-full w-full" />
+      ) : (
+        <>
+          <div ref={host} className="absolute inset-0" data-testid="stage3d" data-ready={data ? 'true' : 'false'} />
+          {!data && (
+            <div className="absolute inset-0 grid place-items-center" aria-hidden>
+              <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/15 border-t-[#F498C3]" />
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }

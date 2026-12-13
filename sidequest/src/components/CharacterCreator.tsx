@@ -212,6 +212,7 @@ function Heritage({ look, onParent }: { look: Look; onParent(p: Partial<Look>): 
       {row('Mutter', MOTHERS, 'mum')}
       {row('Vater', FATHERS, 'dad')}
       <Range label="Ähnlichkeit" min="Mutter" max="Vater" value={look.mix} lo={0} onChange={(mix) => onParent({ mix })} />
+      <Range label="Körpertyp" min="Feminin" max="Maskulin" value={look.sex ?? 0.6} onChange={(sex) => onParent({ sex })} />
     </div>
   )
 }

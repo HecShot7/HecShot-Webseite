@@ -14,6 +14,8 @@ select t.fails($$update public.profiles set look = '{"mum":1.5}' where id = t.v(
 select t.fails($$update public.profiles set look = '{"mum":12}' where id = t.v('l')$$, 'profiles_look_ok');
 select t.fails($$update public.profiles set look = '{"evil":"<script>"}' where id = t.v('l')$$, 'profiles_look_ok');
 select t.fails($$update public.profiles set look = '[1,2]' where id = t.v('l')$$, 'profiles_look_ok');
+select t.ok((select public.look_ok('{"sex":-0.8}'::jsonb)), 'body type (sex) in range is accepted');
+select t.fails($$update public.profiles set look = '{"sex":1.5}' where id = t.v('l')$$, 'profiles_look_ok');
 select t.ok((select (public.export_my_data() -> 'profile' -> 'look' ->> 'mum')::int) = 2, 'look is part of the data export');
 reset role;
 \echo '✓ look: sliders validated, own profile only, exported'

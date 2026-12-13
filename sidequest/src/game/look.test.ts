@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import sql from '../../supabase/migrations/20261216000000_look.sql?raw'
+import sql from '../../supabase/migrations/20261219000000_look_sex.sql?raw'
 import { DEFAULT_LOOK, FATHERS, heritageSkin, MOTHERS, normalizeLook, PARENTS, randomLook, resolveLook, SLIDER_KEYS } from './look'
 import { ITEM } from './wardrobe'
 

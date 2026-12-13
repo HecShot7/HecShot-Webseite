@@ -55,9 +55,10 @@ export const PARENTS: { name: string; tone: number; face: Partial<Record<SliderK
 export const MOTHERS = [0, 1, 2, 3, 4, 5]
 export const FATHERS = [6, 7, 8, 9, 10, 11]
 
-export type Look = { mum: number; dad: number; mix: number } & Record<SliderKey, number>
+/** sex: body type from -1 (feminine) to 1 (masculine), independent of the parents */
+export type Look = { mum: number; dad: number; mix: number; sex: number } & Record<SliderKey, number>
 
-export const DEFAULT_LOOK: Look = { mum: 3, dad: 8, mix: 0.5, ...(Object.fromEntries(SLIDER_KEYS.map((k) => [k, 0])) as Record<SliderKey, number>) }
+export const DEFAULT_LOOK: Look = { mum: 3, dad: 8, mix: 0.5, sex: 0.6, ...(Object.fromEntries(SLIDER_KEYS.map((k) => [k, 0])) as Record<SliderKey, number>) }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 /** round to 2 decimals so saved JSON stays small and stable */
@@ -68,10 +69,11 @@ export function normalizeLook(raw: unknown): Look {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const out = { ...DEFAULT_LOOK }
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
-  const mum = num(r.mum), dad = num(r.dad), mix = num(r.mix)
+  const mum = num(r.mum), dad = num(r.dad), mix = num(r.mix), sex = num(r.sex)
   if (mum !== undefined) out.mum = clamp(Math.round(mum), 0, PARENTS.length - 1)
   if (dad !== undefined) out.dad = clamp(Math.round(dad), 0, PARENTS.length - 1)
   if (mix !== undefined) out.mix = r2(clamp(mix, 0, 1))
+  if (sex !== undefined) out.sex = r2(clamp(sex, -1, 1))
   for (const k of SLIDER_KEYS) {
     const v = num(r[k])
     if (v !== undefined) out[k] = r2(clamp(v, -1, 1))
@@ -93,6 +95,7 @@ export function randomLook(): Look {
     mum: MOTHERS[Math.floor(Math.random() * MOTHERS.length)],
     dad: FATHERS[Math.floor(Math.random() * FATHERS.length)],
     mix: r2(Math.random()),
+    sex: Math.random() < 0.5 ? r2(-0.6 - Math.random() * 0.4) : r2(0.6 + Math.random() * 0.4),
     ...(Object.fromEntries(SLIDER_KEYS.map((k) => [k, rnd()])) as Record<SliderKey, number>),
   }
 }

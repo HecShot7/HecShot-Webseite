@@ -8,7 +8,7 @@ What gives the game its purpose:
 - **Story campaign:** five acts told by Juno, a fictional fixer. Each act's goals are real progress the server already measures (missions, GPS check-ins, crew, quest days, duo level); closing an act books XP and Credits exactly once (`claim_story_act`).
 - **Territory ("Revier"):** every verified GPS check-in uncovers a ~200 m block on your map; an optional fog of war hides the rest. Only you see your blocks.
 - **Crew coup:** one shared goal per week for you and your crew. Every rewarded mission by anyone in the crew counts; a bigger crew means a bigger goal and a bigger payout. Everyone who contributed at least one mission claims it once (`claim_crew_coup`).
-- **3D character:** a procedural, toon-shaded three.js character with a heritage blend (two fictional parents), 22 face and body sliders and every wardrobe item. Loaded only where it is shown; without WebGL the 2D portrait is used.
+- **3D character:** a realistic, morphable human built on the MakeHuman base mesh, morph targets and skeleton (all CC0, see below). Heritage blend (two fictional parents), body type, 22 face and body sliders and every wardrobe item: clothes cut by shader, layered hair with curtains, ponytails, buns and dreads, hats and glasses fitted to the measured head, tattoos in the skin shader, idle breathing and blinking. Loaded only where it is shown (~1 MB model, cached offline); without WebGL the 2D portrait is used.
 
 ## Quick start (demo mode, no backend)
 
@@ -73,7 +73,7 @@ CI (`.github/workflows/sidequest.yml`) runs all of the above on every push.
 
 ```
 src/game/        rules & config (rewards, curves, caps, story, look; mirrors the SQL)
-src/three/       3D character (procedural geometry, canvas textures, stage)
+src/three/       3D character: human/ (model loader, morphs, rig, skin, clothes, hair, accessories), stage
 src/lib/backend/ Backend interface, SupabaseBackend, DemoBackend
 src/lib/store    GameProvider: snapshot, actions, toasts, Mission Complete queue
 src/screens/     World, Story, Quests, Phone/Chat, Crew, Player, Settings, Onboarding, MissionDetail, MissionEditor
@@ -82,3 +82,7 @@ supabase/        migration + SQL tests
 ```
 
 Map data © OpenStreetMap contributors, tiles by OpenFreeMap. All graphics, sounds and logos are original; there are no assets from other games.
+
+## Third-party assets
+
+The 3D body (`src/three/human/human.bin`) is packed from the [MakeHuman](https://github.com/makehumancommunity/makehuman) base mesh, targets and default skeleton/weights, released under **CC0 1.0** (`LICENSE.ASSETS.md` in that repository). Rebuild with `python3 scripts/build-human.py` (pass the `makehuman/data` folder of a checkout as the first argument).
