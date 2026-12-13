@@ -3,6 +3,12 @@
 A mobile-first PWA that turns real life into an open-world RPG: missions instead of to-dos, a crew instead of reminders, and your city as the map.
 The technical plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
+What gives the game its purpose:
+
+- **Story campaign:** five acts told by Juno, a fictional fixer. Each act's goals are real progress the server already measures (missions, GPS check-ins, crew, quest days, duo level); closing an act books XP and Credits exactly once (`claim_story_act`).
+- **Territory ("Revier"):** every verified GPS check-in uncovers a ~200 m block on your map; an optional fog of war hides the rest. Only you see your blocks.
+- **3D character:** a procedural, toon-shaded three.js character with a heritage blend (two fictional parents), 22 face and body sliders and every wardrobe item. Loaded only where it is shown; without WebGL the 2D portrait is used.
+
 ## Quick start (demo mode, no backend)
 
 ```bash
@@ -65,10 +71,11 @@ CI (`.github/workflows/sidequest.yml`) runs all of the above on every push.
 ## Structure
 
 ```
-src/game/        rules & config (rewards, curves, caps; mirrors the SQL)
+src/game/        rules & config (rewards, curves, caps, story, look; mirrors the SQL)
+src/three/       3D character (procedural geometry, canvas textures, stage)
 src/lib/backend/ Backend interface, SupabaseBackend, DemoBackend
 src/lib/store    GameProvider: snapshot, actions, toasts, Mission Complete queue
-src/screens/     World, Quests, Phone/Chat, Crew, Player, Settings, Onboarding, MissionDetail, MissionEditor
+src/screens/     World, Story, Quests, Phone/Chat, Crew, Player, Settings, Onboarding, MissionDetail, MissionEditor
 src/map/         MapLibre map + "Vice Night" style (OpenStreetMap data)
 supabase/        migration + SQL tests
 ```

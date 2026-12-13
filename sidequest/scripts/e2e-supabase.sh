@@ -27,7 +27,8 @@ ANON=$(key ANON_KEY)
 
 cd "$APP"
 VITE_SUPABASE_URL=$API VITE_SUPABASE_ANON_KEY=$ANON npx vite build --outDir "$WORK/dist" --emptyOutDir >/dev/null
-npx vite preview --outDir "$WORK/dist" --port 4174 --strictPort >/dev/null 2>&1 &
+npx vite preview --outDir "$WORK/dist" --port 4174 --strictPort >"$WORK/preview.log" 2>&1 &
 PREVIEW=$!
-for _ in $(seq 60); do curl -sf http://localhost:4174/ >/dev/null && break; sleep 0.5; done
+for _ in $(seq 240); do curl -sf http://localhost:4174/ >/dev/null && break; sleep 0.5; done
+curl -sf http://localhost:4174/ >/dev/null || { echo "preview server did not start"; cat "$WORK/preview.log"; exit 1; }
 node scripts/e2e-supabase.mjs http://localhost:4174/
