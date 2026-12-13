@@ -16,6 +16,7 @@
     "test:e2e:board": "node scripts/e2e-board.mjs",
     "test:e2e:settings": "node scripts/e2e-settings.mjs",
     "test:e2e:achievements": "node scripts/e2e-achievements.mjs",
+    "test:e2e:story": "node scripts/e2e-story.mjs",
     "icons": "node scripts/make-icons.mjs",
     "test:e2e:all": "node scripts/e2e-all.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:db",

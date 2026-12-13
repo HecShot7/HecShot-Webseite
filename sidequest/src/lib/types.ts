@@ -264,6 +264,10 @@ export interface Snapshot {
   /** earned achievements (granted by the server) and the numbers behind them */
   achievements: { id: string; unlockedAt: string }[]
   achievementStats: AchievementStats
+  /** finished story acts */
+  story: number[]
+  /** own uncovered ~200 m blocks: [lat index, lng index, check-ins] (index × 0.002°) */
+  territory: [number, number, number][]
 }
 
 export interface RewardResult {

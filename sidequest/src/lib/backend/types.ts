@@ -24,6 +24,8 @@ export interface ProfilePatch {
   title?: string | null
 }
 
+export type StoryClaim = { act: number; xp: number; credits: number; levelBefore: number; levelAfter: number } | { alreadyClaimed: true }
+
 export type SubmitResult = RewardResult | { status: 'awaiting_confirmation'; waitingFor?: number }
 
 export interface OutgoingMessage {
@@ -51,6 +53,8 @@ export interface Backend {
   updateProfile(patch: ProfilePatch): Promise<void>
   /** buys a wardrobe item with Credits (server checks price, unlocks and balance); returns the new balance */
   buyItem(itemId: string): Promise<{ credits: number }>
+  /** closes a story act once its goals are met; rewards are booked by the server */
+  claimStoryAct(act: number): Promise<StoryClaim>
   uploadAvatar(file: Blob): Promise<void>
   removeAvatar(): Promise<void>
   updateSettings(patch: Partial<UserSettings>): Promise<void>

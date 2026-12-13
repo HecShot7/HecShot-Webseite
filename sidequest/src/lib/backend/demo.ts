@@ -38,11 +38,12 @@ import type {
   Transaction,
   UserSettings,
 } from '../types'
-import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type PushDevice, type SubmitResult } from './types'
+import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type PushDevice, type StoryClaim, type SubmitResult } from './types'
 import { localPush } from '../push'
 import { compressImage } from '../image'
 import { ACHIEVEMENT, reached, type AchievementStats } from '../../game/achievements'
 import { DEFAULT_LOOK, normalizeLook } from '../../game/look'
+import { ACT, actReady } from '../../game/story'
 import { canWear, DEFAULT_AVATAR, ITEM, normalizeAvatar, SLOTS, type AvatarConfig, type UnlockProgress, lockReason } from '../../game/wardrobe'
 
 const DB_KEY = 'sq-demo-db-v1'
@@ -79,6 +80,8 @@ interface DB {
   items: Record<string, string[]>
   /** earned achievements, per player (mirrors player_achievements) */
   achievements: Record<string, { id: string; unlockedAt: string }[]>
+  /** finished story acts, per player (mirrors player_story) */
+  story: Record<string, number[]>
 }
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -117,6 +120,7 @@ function emptyDb(): DB {
     tx: [],
     items: {},
     achievements: {},
+    story: {},
   }
 }
 
@@ -179,6 +183,7 @@ export class DemoBackend implements Backend {
         p.look = normalizeLook(p.look)
         p.title ??= null
       }
+      db.story ??= {}
       for (const st of Object.values(db.settings)) st.notificationPrefs.achievement ??= true
       return db
     } catch {
@@ -381,6 +386,8 @@ export class DemoBackend implements Backend {
       ownedItems: db.items[me] ?? [],
       achievements: db.achievements[me] ?? [],
       achievementStats: this.achievementStats(db, me),
+      story: [...(db.story[me] ?? [])].sort((a, b) => a - b),
+      territory: this.territory(db, me),
     }
   }
 
@@ -409,6 +416,37 @@ export class DemoBackend implements Backend {
       skills: Object.values(db.skills[user] ?? {}).filter((x) => (x ?? 0) > 0).length,
     }
   }
+  /** mirrors my_territory(): own blocks with a GPS check-in on a rewarded mission */
+  private territory(db: DB, user: string): [number, number, number][] {
+    const cells = new Map<string, [number, number, number]>()
+    for (const c of db.completions) {
+      if (c.userId !== user || c.xp <= 0) continue
+      const p = db.assignments.find((x) => x.id === c.assignmentId)?.proof
+      if (p?.lat == null || p?.lng == null) continue
+      const i = Math.round(p.lat / 0.002), j = Math.round(p.lng / 0.002)
+      const cell = cells.get(`${i}:${j}`) ?? [i, j, 0]
+      cell[2]++
+      cells.set(`${i}:${j}`, cell)
+    }
+    return [...cells.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  }
+
+  // ------------------------------------------------------------------ story (mirrors 20261217000000_story.sql)
+  async claimStoryAct(act: number): Promise<StoryClaim> {
+    return this.tx((db, me) => {
+      const a = ACT[act]
+      if (!a) throw new GameError('Unbekannter Akt')
+      const done = (db.story[me] ??= [])
+      if (done.includes(act)) return { alreadyClaimed: true as const }
+      if (act > 1 && !done.includes(act - 1)) throw new GameError('Erst den vorherigen Akt abschließen')
+      if (!actReady(a, this.achievementStats(db, me))) throw new GameError('Akt noch nicht geschafft')
+      done.push(act)
+      const lv = this.book(db, me, a.xp, a.credits, 'story', `story:${act}`, `Story: Akt ${act} – ${a.title}`)
+      this.checkAchievements(db, me)
+      return { act, xp: a.xp, credits: a.credits, levelBefore: lv.levelBefore, levelAfter: lv.levelAfter }
+    })
+  }
+
   private checkAchievements(db: DB, user: string) {
     if (!db.profiles[user]) return
     const have = (db.achievements[user] ??= [])

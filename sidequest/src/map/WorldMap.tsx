@@ -78,6 +78,31 @@ export interface Props {
   onTilesError?(failed: boolean): void
   initial?: { lat: number; lng: number; zoom: number }
   flat?: boolean
+  /** uncovered ~200 m blocks [lat index, lng index, check-ins] (index × 0.002°) */
+  territory?: [number, number, number][]
+  /** darken everything outside the territory */
+  fog?: boolean
+}
+
+const CELL = 0.002
+function cellRing(i: number, j: number, reverse = false): [number, number][] {
+  const s = i * CELL - CELL / 2, n = i * CELL + CELL / 2, w = j * CELL - CELL / 2, e = j * CELL + CELL / 2
+  const ring: [number, number][] = [[w, s], [e, s], [e, n], [w, n], [w, s]]
+  return reverse ? ring.reverse() : ring
+}
+function territoryData(cells: [number, number, number][]): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: cells.map(([i, j, n]) => ({ type: 'Feature', properties: { n }, geometry: { type: 'Polygon', coordinates: [cellRing(i, j)] } })),
+  }
+}
+function fogData(cells: [number, number, number][], on: boolean): GeoJSON.FeatureCollection {
+  if (!on) return { type: 'FeatureCollection', features: [] }
+  const world: [number, number][] = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]
+  return {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [world, ...cells.map(([i, j]) => cellRing(i, j, true))] } }],
+  }
 }
 
 function markerHtml(p: MapPoint) {
@@ -253,6 +278,17 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
     })
     m.on('load', () => {
       if (tileErrors > 3) showGrid()
+      // territory: fog outside, glowing blocks inside
+      m.addSource('fog', { type: 'geojson', data: fogData(cb.current.territory ?? [], !!cb.current.fog) })
+      m.addLayer({ id: 'fog', type: 'fill', source: 'fog', paint: { 'fill-color': '#13121A', 'fill-opacity': 0.55 } })
+      m.addSource('territory', { type: 'geojson', data: territoryData(cb.current.territory ?? []) })
+      m.addLayer({
+        id: 'territory-fill',
+        type: 'fill',
+        source: 'territory',
+        paint: { 'fill-color': ['interpolate', ['linear'], ['get', 'n'], 1, '#A18AFF', 3, '#F498C3', 6, '#F2CE83'], 'fill-opacity': 0.22 },
+      })
+      m.addLayer({ id: 'territory-line', type: 'line', source: 'territory', paint: { 'line-color': '#F498C3', 'line-width': 1.4, 'line-opacity': 0.75 } })
       m.addSource('route', { type: 'geojson', data: routeData(null, null) })
       m.addLayer({ id: 'route-glow', type: 'line', source: 'route', paint: { 'line-color': '#F498C3', 'line-width': 10, 'line-opacity': 0.18, 'line-blur': 6 } })
       m.addLayer({
@@ -364,6 +400,13 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
     node.innerHTML = `<div class="marker-float" style="color:#F3EFEF;filter:drop-shadow(0 0 10px #F498C3)">${iconSvg('pin', 34, '#F498C3', 2.2)}</div>`
     draftMarker.current = new maplibregl.Marker({ element: node, anchor: 'bottom' }).setLngLat([props.draft.lng, props.draft.lat]).addTo(m)
   }, [props.draft])
+
+  // territory + fog
+  useEffect(() => {
+    const m = map.current
+    ;(m?.getSource('territory') as maplibregl.GeoJSONSource | undefined)?.setData(territoryData(props.territory ?? []))
+    ;(m?.getSource('fog') as maplibregl.GeoJSONSource | undefined)?.setData(fogData(props.territory ?? [], !!props.fog))
+  }, [props.territory, props.fog, loaded])
 
   // route line
   useEffect(() => {

@@ -29,7 +29,7 @@ import type {
   Transaction,
   UserSettings,
 } from '../types'
-import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type PushDevice, type SubmitResult } from './types'
+import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type PushDevice, type StoryClaim, type SubmitResult } from './types'
 import { compressToBlob } from '../image'
 import { OsmUnavailable, setOsmTransport } from '../osm'
 
@@ -133,7 +133,7 @@ export class SupabaseBackend implements Backend {
     const me = this.requireUid()
     await this.call('touch_world')
     const since = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 10)
-    const [cfg, profiles, settings, conns, missions, completions, members, messages, quests, qc, goals, locs, notes, xpTx, crTx, bondTx, skills, wardrobe, earned, achStats] =
+    const [cfg, profiles, settings, conns, missions, completions, members, messages, quests, qc, goals, locs, notes, xpTx, crTx, bondTx, skills, wardrobe, earned, achStats, story, territory] =
       await Promise.all([
         this.sb.from('game_config').select('value').eq('key', 'balance').maybeSingle(),
         this.sb.from('profiles').select('*'),
@@ -155,6 +155,8 @@ export class SupabaseBackend implements Backend {
         this.sb.from('player_items').select('item_id').eq('user_id', me),
         this.sb.from('player_achievements').select('achievement_id, unlocked_at').eq('user_id', me).order('unlocked_at'),
         this.sb.rpc('my_achievement_stats'),
+        this.sb.from('player_story').select('act').eq('user_id', me),
+        this.sb.rpc('my_territory'),
       ])
     if (cfg.data?.value) this.config = { ...DEFAULT_CONFIG, ...(cfg.data.value as GameConfig) }
 
@@ -351,6 +353,8 @@ export class SupabaseBackend implements Backend {
       ownedItems: (this.must(wardrobe) as Row[]).map((r) => r.item_id as string),
       achievements: (this.must(earned) as Row[]).map((r) => ({ id: r.achievement_id as string, unlockedAt: r.unlocked_at as string })),
       achievementStats: { ...EMPTY_STATS, ...(this.must(achStats) as Partial<AchievementStats> | null) },
+      story: (this.must(story) as Row[]).map((r) => r.act as number).sort((a, b) => a - b),
+      territory: ((this.must(territory) as [number, number, number][] | null) ?? []).map(([i, j, n]) => [Number(i), Number(j), Number(n)]),
     }
   }
 
@@ -365,6 +369,9 @@ export class SupabaseBackend implements Backend {
     if (patch.onboarded !== undefined) row.onboarded = patch.onboarded
     if (patch.title !== undefined) row.title = patch.title
     this.must(await this.sb.from('profiles').update(row).eq('id', this.requireUid()))
+  }
+  async claimStoryAct(act: number) {
+    return (await this.call('claim_story_act', { p_act: act })) as StoryClaim
   }
   async buyItem(itemId: string) {
     const r = (await this.call('buy_item', { p_item: itemId })) as { credits: number }

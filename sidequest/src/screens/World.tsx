@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { WorldMap, type MapPoint, type WorldMapHandle } from '../map/LazyWorldMap'
 import { Hud } from '../components/Hud'
+import { StoryPill } from '../components/StoryPill'
 import { Icon } from '../components/Icon'
 import { DifficultyPips, MISSION_TYPES, MissionGlyph, Rewards, Sheet, STATUS_LABEL, TypeBadge } from '../components/ui'
 import { friendsOf, myAssignment, useGame, useSnap } from '../lib/store'
@@ -42,6 +43,7 @@ export function World({ visible }: { visible: boolean }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [navFor, setNavFor] = useState<{ lat: number; lng: number } | null>(null)
   const [tilesDown, setTilesDown] = useState(false)
+  const [fog, setFog] = useState(() => localStorage.getItem('sq-fog') === '1')
   const [tracked, setTracked] = useState<string | null>(() => localStorage.getItem(TRACK_KEY))
   const [spots, setSpots] = useState<Spot[]>([])
   const [spotsLoading, setSpotsLoading] = useState(false)
@@ -210,6 +212,8 @@ export function World({ visible }: { visible: boolean }) {
         }}
         onLongPress={onLongPress}
         onTilesError={setTilesDown}
+        territory={s.territory}
+        fog={fog}
       />
       {/* vignette for the game look */}
       <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(130% 90% at 50% 45%, transparent 55%, rgb(19 18 26 / .75))' }} />
@@ -218,6 +222,7 @@ export function World({ visible }: { visible: boolean }) {
       {/* HUD */}
       <div className="hud-offset pointer-events-none absolute inset-x-0 top-0 px-4 pt-[calc(var(--safe-top)+12px)] md:max-w-3xl">
         <Hud />
+        <StoryPill />
         {trackedMission && (
           <button
             onClick={() => setSelected(`m:${trackedMission.id}`)}
@@ -243,6 +248,19 @@ export function World({ visible }: { visible: boolean }) {
               <Icon name="sparkle" size={13} /> Hotspots · {spots.length}
             </button>
           )}
+          <button
+            className="chip"
+            aria-pressed={fog}
+            onClick={() => {
+              localStorage.setItem('sq-fog', fog ? '0' : '1')
+              setFog(!fog)
+              const last = s.territory[s.territory.length - 1]
+              if (!fog && last) mapRef.current?.flyTo(last[0] * 0.002, last[1] * 0.002, 14)
+            }}
+            aria-label={`Revier: ${s.territory.length} Blocks aufgedeckt – Nebel ${fog ? 'aus' : 'an'}`}
+          >
+            <Icon name="flag" size={13} /> Revier · {s.territory.length}
+          </button>
           <button className="chip" aria-pressed={filter === 'places'} onClick={() => setFilter(filter === 'places' ? 'all' : 'places')}>
             <Icon name="star" size={13} /> Meine Orte
           </button>

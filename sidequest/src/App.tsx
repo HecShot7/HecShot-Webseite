@@ -19,6 +19,7 @@ const MissionDetail = lazy(() => import('./screens/MissionDetail').then((m) => (
 const Phone = lazy(() => import('./screens/Phone').then((m) => ({ default: m.Phone })))
 const Chat = lazy(() => import('./screens/Phone').then((m) => ({ default: m.Chat })))
 const Shop = lazy(() => import('./screens/Shop').then((m) => ({ default: m.Shop })))
+const Story = lazy(() => import('./screens/Story').then((m) => ({ default: m.Story })))
 const Board = lazy(() => import('./screens/Board').then((m) => ({ default: m.Board })))
 const Achievements = lazy(() => import('./screens/Achievements').then((m) => ({ default: m.Achievements })))
 const MissionEditor = lazy(() => import('./screens/MissionEditor').then((m) => ({ default: m.MissionEditor })))
@@ -71,7 +72,7 @@ function Shell() {
   }, [backend, mode])
   const [head, id] = route.path
   const tab: Tab = (TABS as string[]).includes(head) ? (head as Tab) : 'world'
-  const overlay = head === 'mission' || head === 'new' || head === 'chat' || head === 'settings' || head === 'shop' || head === 'board' || head === 'erfolge' ? head : null
+  const overlay = head === 'mission' || head === 'new' || head === 'chat' || head === 'settings' || head === 'shop' || head === 'board' || head === 'erfolge' || head === 'story' ? head : null
 
   // normalise unknown routes
   useEffect(() => {
@@ -128,6 +129,11 @@ function Shell() {
             {overlay === 'erfolge' && (
               <Suspense fallback={<Loading text="Lade Erfolge …" />}>
                 <Achievements />
+              </Suspense>
+            )}
+            {overlay === 'story' && (
+              <Suspense fallback={<Loading text="Lade Story …" />}>
+                <Story />
               </Suspense>
             )}
             {overlay === 'new' && (

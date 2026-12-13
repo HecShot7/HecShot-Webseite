@@ -3,7 +3,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 
 const PORT = 4173
-const flows = ['e2e-demo', 'e2e-shop', 'e2e-board', 'e2e-settings', 'e2e-achievements']
+const flows = ['e2e-demo', 'e2e-shop', 'e2e-board', 'e2e-settings', 'e2e-achievements', 'e2e-story']
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' })
 const stop = () => server.kill('SIGTERM')
 process.on('exit', stop)
