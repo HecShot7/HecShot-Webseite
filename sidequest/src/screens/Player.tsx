@@ -11,6 +11,8 @@ import { levelProgress, nextRank, rankForLevel, skillProgress, duoProgress } fro
 import { num, timeAgo } from '../lib/format'
 import type { AvatarConfig } from '../lib/types'
 import { shopLink } from '../game/wardrobe'
+import { ACHIEVEMENT, ACHIEVEMENTS, progressOf, TIER_COLOR } from '../game/achievements'
+import { Badge } from './Achievements'
 
 const SKILL_COLOR: Record<string, string> = {
   fitness: '#FFAD76',
@@ -58,6 +60,11 @@ export function Player() {
           </motion.div>
           <h1 className="display mt-7 text-5xl">{s.me.playerName}</h1>
           <div className="label mt-1 !text-gold">{rank}</div>
+          {s.me.title && ACHIEVEMENT[s.me.title] && (
+            <button className="mt-2 flex items-center gap-1.5 font-cond text-sm font-bold tracking-wide uppercase" style={{ color: TIER_COLOR[ACHIEVEMENT[s.me.title].tier] }} onClick={() => navigate('erfolge')}>
+              <Icon name="star" size={13} /> {ACHIEVEMENT[s.me.title].title}
+            </button>
+          )}
           <div className="mt-4 flex gap-2">
             <button className="chip" onClick={() => setEdit(true)}>
               <Icon name="edit" size={13} /> Charakter
@@ -110,8 +117,10 @@ export function Player() {
           </div>
         </section>
 
+        <AchievementsTeaser />
+
         <section>
-          <h2 className="label mb-3 px-1">Titel</h2>
+          <h2 className="label mb-3 px-1">Ränge</h2>
           <div className="flex flex-wrap gap-2">
             {ranks.map((r) => {
               const unlocked = lp.level >= r.minLevel
@@ -157,6 +166,49 @@ export function Player() {
       </div>
       <ProfileEditor open={edit} onClose={() => setEdit(false)} />
     </div>
+  )
+}
+
+function AchievementsTeaser() {
+  const s = useSnap()
+  const earned = new Set(s.achievements.map((a) => a.id))
+  const latest = [...s.achievements].reverse().slice(0, 4).map((a) => ACHIEVEMENT[a.id]).filter(Boolean)
+  // closest open goals first
+  const next = ACHIEVEMENTS.filter((a) => !earned.has(a.id))
+    .map((a) => ({ a, p: progressOf(a, s.achievementStats) }))
+    .sort((x, y) => y.p.ratio - x.p.ratio)
+    .slice(0, 3)
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between px-1">
+        <h2 className="label">Erfolge</h2>
+        <button className="label !text-pink" onClick={() => navigate('erfolge')}>
+          {earned.size}/{ACHIEVEMENTS.length} · Alle ansehen
+        </button>
+      </div>
+      <button className="panel block w-full rounded-[24px] p-4 text-left" onClick={() => navigate('erfolge')} aria-label="Alle Erfolge ansehen">
+        {latest.length > 0 && (
+          <div className="mb-3 flex gap-1">
+            {latest.map((a) => (
+              <Badge key={a.id} a={a} done size={46} />
+            ))}
+          </div>
+        )}
+        <div className="space-y-2.5">
+          {next.map(({ a, p }) => (
+            <div key={a.id}>
+              <div className="flex items-baseline justify-between text-sm">
+                <span className="font-semibold">{a.name}</span>
+                <span className="font-cond text-xs font-semibold text-mute">
+                  {p.have}/{p.goal} · <span className="text-sunset">+{a.credits}</span>
+                </span>
+              </div>
+              <Bar value={p.ratio} color={TIER_COLOR[a.tier]} className="mt-1" />
+            </div>
+          ))}
+        </div>
+      </button>
+    </section>
   )
 }
 

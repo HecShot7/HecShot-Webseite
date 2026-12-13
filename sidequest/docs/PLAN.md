@@ -87,7 +87,17 @@ Auftragsbrett mit über 130 fertigen Missionen in 10 Kategorien (`src/game/activ
 Vorschläge für Daily Quests, Hotspots auf der Karte: echte Orte aus OpenStreetMap (Overpass, nur auf Knopfdruck, 1 h Cache) in 13 Kategorien,
 jeweils mit passenden Aufträgen und GPS-Check-in. Vorlagen füllen nur den Editor; Belohnungen rechnet weiterhin der Server.
 
-**Phase 2 (nicht gebaut, bewusst ohne Platzhalter):** reale Belohnungen mit Credits einlösen, Achievements/Titel-Sammlung, Missionsketten/Storylines,
+**Phase 1.7 (umgesetzt): Creator 2.0, Einstellungen, Missionsbrett XL.** Charakter-Editor mit 20 Bereichen und rund 190 Teilen im Neon-Noir-Stil,
+rund 35 Einstellungen (Gerät: Akzentfarbe, Textgröße, Kontrast, Karte, Sound, Einheiten, 12/24 h, Startbildschirm; Server: „per Code auffindbar“
+und „Missionen annehmen“, in `request_connection` bzw. per Trigger erzwungen), 406 Missionen in 17 Kategorien. Testlinks bringen Kartenkacheln
+für die Ortenau und Berlin mit (`VITE_BUNDLED_MAP=1`), weil die Vorschau keine Kartenserver erreicht; die echte App nutzt immer die Live-Karte.
+
+**Phase 1.8 (umgesetzt): Erfolge & Titel.** 36 Erfolge in 11 Kategorien (`src/game/achievements.ts`, gespiegelt in `achievements`).
+Freigeschaltet wird nur auf dem Server: Trigger auf Abschlüssen, Quests, Verbindungen, Orten, Shop-Käufen, Skills und XP rufen
+`check_achievements` in derselben Transaktion auf; der Primärschlüssel auf `player_achievements` und eine deterministische Ledger-ID sorgen dafür,
+dass jede Belohnung genau einmal gebucht wird. Titel (`profiles.title`) lassen sich nur tragen, wenn der Erfolg verdient ist (Trigger), und sind für die Crew sichtbar.
+
+**Phase 2 (nicht gebaut, bewusst ohne Platzhalter):** reale Belohnungen mit Credits einlösen, Missionsketten/Storylines,
 Push-Benachrichtigungen (Web Push via Edge Function), Crew-Gruppen mit gemeinsamen Zielen, Kalender-Integration.
 
 **Phase 3:** Events/Saisons, Random Events nach Ort/Zeit, Health-Integrationen über native Wrapper, Moderation & Reporting, Analytics ohne Tracking-Profile.
@@ -98,4 +108,4 @@ Push-Benachrichtigungen (Web Push via Edge Function), Crew-Gruppen mit gemeinsam
 |---|---|---|
 | Datenbank | `npm run test:db` | Echte Postgres-Instanz mit Supabase-Stubs: kompletter Loop, RLS-Angriffe, Doppelbuchung, Caps, GPS, Ablauf, Block, Export, Löschung |
 | Regeln | `npm test` | Belohnungstabelle, Kurven, Ränge, Caps, GPS, Quest-Perioden |
-| End-to-End | `npm run test:e2e` | Zwei Tabs im Demo-Modus: A erstellt → B sieht Mission in Chat & Karte → nimmt an → schließt ab → A bestätigt → einmalige Belohnung → Mission Complete → gemeinsamer Respekt |
+| End-to-End | `npm run test:e2e[:shop\|:board\|:settings\|:achievements]` | Zwei Tabs im Demo-Modus: A erstellt → B sieht Mission in Chat & Karte → nimmt an → schließt ab → A bestätigt → einmalige Belohnung → Mission Complete → gemeinsamer Respekt |

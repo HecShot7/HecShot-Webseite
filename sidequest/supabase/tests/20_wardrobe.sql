@@ -39,7 +39,7 @@ select t.fails($$update public.profiles set credits = 99999 where id = t.v('d')$
 
 -- purchase
 select t.ok((public.buy_item('hair-afro'))->>'credits' = '150', 'buy Afro for 150 → 150 left');
-select t.ok((select credits from public.profiles where id = t.v('d')) = 150, 'balance debited once');
+select t.ok((select credits from public.profiles where id = t.v('d')) = 165, 'balance debited once (+15 for the Neuer Look achievement)');
 select t.ok((select amount from public.credit_transactions where user_id = t.v('d') and source_type = 'shop') = -150, 'purchase in the ledger');
 select t.fails($$select public.buy_item('hair-afro')$$, 'Gehört dir schon');
 update public.profiles set avatar = avatar || '{"hair":"hair-afro"}' where id = t.v('d');
@@ -47,11 +47,11 @@ select t.ok((select avatar->>'hair' from public.profiles where id = t.v('d')) = 
 
 -- locks and balance
 select t.fails($$select public.buy_item('hair-flattop')$$, 'Noch gesperrt');            -- level 3
-select t.fails($$select public.buy_item('top-bomber')$$, 'Nicht genug Credits');         -- 180 > 150
+select t.fails($$select public.buy_item('top-bomber')$$, 'Nicht genug Credits');         -- 180 > 165
 select t.fails($$select public.buy_item('top-crew')$$, 'kann man nicht kaufen');         -- reward item
 select t.fails($$select public.buy_item('top-crew'' or 1=1')$$, 'nicht gefunden');
 select t.fails($$update public.profiles set avatar = avatar || '{"top":"top-crew"}' where id = t.v('d')$$, 'gehört dir noch nicht');
-select t.ok((select credits from public.profiles where id = t.v('d')) = 150, 'failed purchases cost nothing');
+select t.ok((select credits from public.profiles where id = t.v('d')) = 165, 'failed purchases cost nothing');
 
 -- privacy: E cannot see D's wardrobe
 select set_config('request.jwt.claim.sub', current_setting('t.e'), false);

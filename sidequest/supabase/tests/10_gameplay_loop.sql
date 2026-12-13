@@ -98,9 +98,10 @@ select t.fails($$select public.confirm_completion(t.v('a1'), true)$$, 'Keine Bes
 select set_config('request.jwt.claim.sub', current_setting('t.b'), false);
 select t.fails($$select public.submit_completion(t.v('a1'))$$, 'bereits abgeschlossen');
 select t.ok((select xp_total from public.profiles where id = t.v('b')) = 100, 'B has exactly 100 XP');
-select t.ok((select credits from public.profiles where id = t.v('b')) = 50, 'B has exactly 50 credits');
+select t.ok((select sum(amount) from public.credit_transactions where user_id = t.v('b') and source_type = 'mission') = 50, 'B earned exactly 50 mission credits');
+select t.ok((select credits from public.profiles where id = t.v('b')) = (select sum(amount) from public.credit_transactions where user_id = t.v('b')), 'balance = ledger (mission + achievements)');
 select t.ok((select count(*) from public.xp_transactions) = 1, 'one XP transaction');
-select t.ok((select balance_after from public.credit_transactions) = 50, 'credit ledger balance');
+select t.ok((select balance_after from public.credit_transactions order by created_at desc, balance_after desc limit 1) = (select credits from public.profiles where id = t.v('b')), 'credit ledger balance');
 select t.ok((select xp from public.player_skills where skill = 'social') = 100, 'skill Social +100');
 -- ------------------------------------------------------------- 7. complete screen data
 select t.ok((select payload->>'creatorNote' from public.notifications where type = 'mission_complete') = 'Danke dir!', 'Mission Complete notification carries creator message');

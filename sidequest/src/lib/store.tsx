@@ -59,6 +59,8 @@ const prefFor = (n: GameNotification): NotificationPrefKey | null => {
       return 'connection'
     case 'duo_level':
       return 'duo_level'
+    case 'achievement':
+      return 'achievement'
     default:
       return null
   }
@@ -110,7 +112,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           seen.current.add(n.id)
           const pref = prefFor(n)
           if (!pref || quiet || !s.settings.notificationPrefs[pref]) continue
-          const tone = n.type === 'mission_new' ? 'mission' : n.type === 'level_up' || n.type === 'duo_level' ? 'level' : 'info'
+          const tone = n.type === 'mission_new' ? 'mission' : n.type === 'level_up' || n.type === 'duo_level' || n.type === 'achievement' ? 'level' : 'info'
           if (n.type === 'level_up') continue // shown inside the Mission Complete screen
           if (tone === 'mission') sfx.mission()
           else sfx.message()
@@ -122,6 +124,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
               const mid = n.payload.mission_id as string | undefined
               if (mid) navigate(`mission/${mid}`)
               else if (n.type.startsWith('connection') || n.type === 'duo_level') navigate('crew')
+              else if (n.type === 'achievement') navigate('erfolge')
             },
           })
         }

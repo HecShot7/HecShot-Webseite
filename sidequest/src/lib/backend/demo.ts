@@ -40,6 +40,7 @@ import type {
 } from '../types'
 import { GameError, type Backend, type OutgoingMessage, type ProfilePatch, type SubmitResult } from './types'
 import { compressImage } from '../image'
+import { ACHIEVEMENT, reached, type AchievementStats } from '../../game/achievements'
 import { canWear, DEFAULT_AVATAR, ITEM, normalizeAvatar, SLOTS, type AvatarConfig, type UnlockProgress, lockReason } from '../../game/wardrobe'
 
 const DB_KEY = 'sq-demo-db-v1'
@@ -74,6 +75,8 @@ interface DB {
   tx: TxRow[]
   /** wardrobe items bought, per player */
   items: Record<string, string[]>
+  /** earned achievements, per player (mirrors player_achievements) */
+  achievements: Record<string, { id: string; unlockedAt: string }[]>
 }
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -83,7 +86,7 @@ const defaultSettings = (): UserSettings => ({
   sound: true,
   haptics: true,
   notificationsEnabled: true,
-  notificationPrefs: { mission_new: true, mission_update: true, message: true, mission_complete: true, level_up: true, connection: true, duo_level: true },
+  notificationPrefs: { mission_new: true, mission_update: true, message: true, mission_complete: true, level_up: true, connection: true, duo_level: true, achievement: true },
   quietStart: null,
   quietEnd: null,
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin',
@@ -111,6 +114,7 @@ function emptyDb(): DB {
     notifications: [],
     tx: [],
     items: {},
+    achievements: {},
   }
 }
 
@@ -128,6 +132,7 @@ function newProfile(id: string, name: string, code: string, extra: Partial<Profi
     inviteCode: code,
     onboarded: false,
     createdAt: now(),
+    title: null,
     ...extra,
   }
 }
@@ -164,7 +169,11 @@ export class DemoBackend implements Backend {
     try {
       const db = { ...emptyDb(), ...(JSON.parse(raw) as DB) }
       // saves from before the wardrobe stored numeric avatars
-      for (const p of Object.values(db.profiles)) p.avatar = normalizeAvatar(p.avatar)
+      for (const p of Object.values(db.profiles)) {
+        p.avatar = normalizeAvatar(p.avatar)
+        p.title ??= null
+      }
+      for (const st of Object.values(db.settings)) st.notificationPrefs.achievement ??= true
       return db
     } catch {
       return emptyDb()
@@ -181,6 +190,8 @@ export class DemoBackend implements Backend {
     const db = this.read()
     const me = this.me()
     const result = fn(db, me)
+    // like the server's triggers: re-check achievements after every change, inside the same write
+    for (const id of Object.keys(db.profiles)) this.checkAchievements(db, id)
     this.write(db)
     queueMicrotask(() => this.emit())
     return result
@@ -361,6 +372,41 @@ export class DemoBackend implements Backend {
       settings,
       selfXpToday: this.selfXpToday(db, me, today),
       ownedItems: db.items[me] ?? [],
+      achievements: db.achievements[me] ?? [],
+      achievementStats: this.achievementStats(db, me),
+    }
+  }
+
+  // ------------------------------------------------------------------ achievements (mirrors 20261213000000_achievements.sql)
+  private achievementStats(db: DB, user: string): AchievementStats {
+    const p = db.profiles[user]
+    const conns = db.connections.filter((c) => c.status === 'accepted' && (c.requesterId === user || c.addresseeId === user))
+    const qc = db.questCompletions.filter((c) => c.userId === user)
+    return {
+      missions: p?.missionsCompleted ?? 0,
+      crewDone: db.completions.filter((c) => c.userId === user && c.creatorId !== user).length,
+      sentDone: db.completions.filter((c) => c.creatorId === user && c.userId !== user).length,
+      quests: qc.length,
+      questDays: new Set(qc.map((c) => c.doneOn)).size,
+      level: levelForXp(p?.xpTotal ?? 0, this.config),
+      crew: conns.length,
+      duo: Math.max(0, ...conns.map((c) => duoProgress(c.bondPoints, this.config).level)),
+      places: db.locations.filter((l) => l.ownerId === user).length,
+      items: (db.items[user] ?? []).length,
+      skills: Object.values(db.skills[user] ?? {}).filter((x) => (x ?? 0) > 0).length,
+    }
+  }
+  private checkAchievements(db: DB, user: string) {
+    if (!db.profiles[user]) return
+    const have = (db.achievements[user] ??= [])
+    for (const a of reached(this.achievementStats(db, user))) {
+      if (have.some((x) => x.id === a.id)) continue
+      have.push({ id: a.id, unlockedAt: now() })
+      if (a.credits > 0) {
+        db.profiles[user].credits += a.credits
+        db.tx.push({ id: uid(), userId: user, currency: 'credits', amount: a.credits, reason: `Erfolg: ${a.name}`, createdAt: now(), sourceId: `ach:${a.id}`, sourceType: 'achievement' })
+      }
+      this.notify(db, user, 'achievement', 'Erfolg freigeschaltet', a.name + (a.title ? ` · Titel „${a.title}“` : ''), { achievement_id: a.id, credits: a.credits, title: a.title ?? null })
     }
   }
 
@@ -568,6 +614,9 @@ export class DemoBackend implements Backend {
       throw new GameError('Spielername: 2–24 Zeichen')
     }
     this.tx((db, me) => {
+      if (patch.title != null && !(ACHIEVEMENT[patch.title]?.title && (db.achievements[me] ?? []).some((x) => x.id === patch.title))) {
+        throw new GameError('Titel noch nicht freigeschaltet')
+      }
       const avatar = patch.avatar ? this.checkAvatar(db, me, patch.avatar) : db.profiles[me].avatar
       Object.assign(db.profiles[me], { ...patch, avatar, playerName: patch.playerName?.trim() ?? db.profiles[me].playerName })
     })

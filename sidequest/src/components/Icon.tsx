@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react'
 
 /** SIDEQUEST icon set – original line icons, 24×24 grid. */
-const P: Record<string, string> = {
+export const P: Record<string, string> = {
   world: 'M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11Z M12 12.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2Z M3 21h18',
   quests: 'M12 2.8 20.2 12 12 21.2 3.8 12Z M12 7.5v5.5 M12 15.8v.4',
   phone: 'M7.5 2.8h9a1.7 1.7 0 0 1 1.7 1.7v15a1.7 1.7 0 0 1-1.7 1.7h-9a1.7 1.7 0 0 1-1.7-1.7v-15a1.7 1.7 0 0 1 1.7-1.7Z M10.5 18.2h3 M9.5 5.6h5',

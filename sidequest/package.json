@@ -13,6 +13,7 @@
     "test:e2e:shop": "node scripts/e2e-shop.mjs",
     "test:e2e:board": "node scripts/e2e-board.mjs",
     "test:e2e:settings": "node scripts/e2e-settings.mjs",
+    "test:e2e:achievements": "node scripts/e2e-achievements.mjs",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {

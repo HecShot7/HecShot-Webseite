@@ -18,6 +18,8 @@ export interface ProfilePatch {
   interests?: string[]
   goalsNote?: string
   onboarded?: boolean
+  /** achievement id with a title, or null to wear none */
+  title?: string | null
 }
 
 export type SubmitResult = RewardResult | { status: 'awaiting_confirmation'; waitingFor?: number }

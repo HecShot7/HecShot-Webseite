@@ -19,6 +19,7 @@ const PREF_LABEL: Record<NotificationPrefKey, string> = {
   level_up: 'Level Up',
   connection: 'Crew-Anfragen',
   duo_level: 'Duo Level Increased',
+  achievement: 'Achievement Unlocked',
 }
 
 export function Settings() {

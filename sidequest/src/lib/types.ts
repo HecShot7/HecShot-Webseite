@@ -1,3 +1,4 @@
+import type { AchievementStats } from '../game/achievements'
 import type { Difficulty, SkillKey } from '../game/config'
 import type { AvatarConfig } from '../game/wardrobe'
 
@@ -45,6 +46,8 @@ export interface Profile {
   inviteCode: string
   onboarded: boolean
   createdAt: string
+  /** worn title: id of an earned achievement that has a title */
+  title: string | null
   /** true only in demo mode for the simulated partner */
   isDemoBot?: boolean
 }
@@ -201,6 +204,7 @@ export type NotificationType =
   | 'connection_request'
   | 'connection_accepted'
   | 'duo_level'
+  | 'achievement'
 
 export interface GameNotification {
   id: string
@@ -220,7 +224,7 @@ export interface Transaction {
   createdAt: string
 }
 
-export type NotificationPrefKey = 'mission_new' | 'mission_update' | 'message' | 'mission_complete' | 'level_up' | 'connection' | 'duo_level'
+export type NotificationPrefKey = 'mission_new' | 'mission_update' | 'message' | 'mission_complete' | 'level_up' | 'connection' | 'duo_level' | 'achievement'
 
 export interface UserSettings {
   sound: boolean
@@ -254,6 +258,9 @@ export interface Snapshot {
   selfXpToday: number
   /** wardrobe items the player bought */
   ownedItems: string[]
+  /** earned achievements (granted by the server) and the numbers behind them */
+  achievements: { id: string; unlockedAt: string }[]
+  achievementStats: AchievementStats
 }
 
 export interface RewardResult {

@@ -10,6 +10,7 @@ import type { Connection, ConnectionType } from '../lib/types'
 import { DEMO_BOT_CODE } from '../lib/backend/demo'
 import { timeAgo } from '../lib/format'
 import { sfx } from '../lib/sfx'
+import { ACHIEVEMENT, TIER_COLOR } from '../game/achievements'
 
 export const CONNECTION_LABEL: Record<ConnectionType, string> = { partner: 'Partner', friend: 'Freunde', family: 'Familie', crew: 'Crew' }
 
@@ -204,7 +205,12 @@ function DuoCard({ c, onOpen }: { c: Connection; onOpen(): void }) {
             <span className="label !text-[0.6rem]">{CONNECTION_LABEL[c.type]}</span>
             {p.isDemoBot && <span className="label !text-[0.6rem] !text-gold">Demo</span>}
           </div>
-          <div className="label mt-0.5 !text-violet">{duoRankForLevel(dp.level, backend?.config)}</div>
+          <div className="label mt-0.5 !text-violet">
+            {duoRankForLevel(dp.level, backend?.config)}
+            {p.title && ACHIEVEMENT[p.title]?.title && (
+              <span style={{ color: TIER_COLOR[ACHIEVEMENT[p.title].tier] }}> · {ACHIEVEMENT[p.title].title}</span>
+            )}
+          </div>
         </div>
         <div className="text-right">
           <div className="label !text-[0.6rem]">Duo-Lvl</div>

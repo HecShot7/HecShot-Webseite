@@ -3,6 +3,7 @@
  * Every game mechanic runs server-side through RPC functions; the client only
  * reads what Row Level Security allows and never writes progress values.
  */
+import { EMPTY_STATS, type AchievementStats } from '../../game/achievements'
 import { normalizeAvatar } from '../../game/wardrobe'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { DEFAULT_CONFIG, SKILLS, type GameConfig, type SkillKey } from '../../game/config'
@@ -110,7 +111,7 @@ export class SupabaseBackend implements Backend {
     const me = this.requireUid()
     await this.call('touch_world')
     const since = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 10)
-    const [cfg, profiles, settings, conns, missions, completions, members, messages, quests, qc, goals, locs, notes, xpTx, crTx, bondTx, skills, wardrobe] =
+    const [cfg, profiles, settings, conns, missions, completions, members, messages, quests, qc, goals, locs, notes, xpTx, crTx, bondTx, skills, wardrobe, earned, achStats] =
       await Promise.all([
         this.sb.from('game_config').select('value').eq('key', 'balance').maybeSingle(),
         this.sb.from('profiles').select('*'),
@@ -130,6 +131,8 @@ export class SupabaseBackend implements Backend {
         this.sb.from('bond_transactions').select('*').order('created_at', { ascending: false }).limit(100),
         this.sb.from('player_skills').select('*').eq('user_id', me),
         this.sb.from('player_items').select('item_id').eq('user_id', me),
+        this.sb.from('player_achievements').select('achievement_id, unlocked_at').eq('user_id', me).order('unlocked_at'),
+        this.sb.rpc('my_achievement_stats'),
       ])
     if (cfg.data?.value) this.config = { ...DEFAULT_CONFIG, ...(cfg.data.value as GameConfig) }
 
@@ -159,6 +162,7 @@ export class SupabaseBackend implements Backend {
         inviteCode: p.invite_code,
         onboarded: p.onboarded,
         createdAt: p.created_at,
+        title: p.title ?? null,
       }
     }
     if (!profileMap[me]) throw new GameError('Profil nicht gefunden')
@@ -274,7 +278,7 @@ export class SupabaseBackend implements Backend {
       sound: s?.sound ?? true,
       haptics: s?.haptics ?? true,
       notificationsEnabled: s?.notifications_enabled ?? true,
-      notificationPrefs: s?.notification_prefs ?? DEFAULT_PREFS,
+      notificationPrefs: { ...DEFAULT_PREFS, ...(s?.notification_prefs ?? {}) },
       quietStart: s?.quiet_start?.slice(0, 5) ?? null,
       quietEnd: s?.quiet_end?.slice(0, 5) ?? null,
       timezone: s?.timezone ?? 'Europe/Berlin',
@@ -322,6 +326,8 @@ export class SupabaseBackend implements Backend {
       settings: userSettings,
       selfXpToday,
       ownedItems: (this.must(wardrobe) as Row[]).map((r) => r.item_id as string),
+      achievements: (this.must(earned) as Row[]).map((r) => ({ id: r.achievement_id as string, unlockedAt: r.unlocked_at as string })),
+      achievementStats: { ...EMPTY_STATS, ...((this.must(achStats) as Partial<AchievementStats> | null) ?? {}) },
     }
   }
 
@@ -333,6 +339,7 @@ export class SupabaseBackend implements Backend {
     if (patch.interests) row.interests = patch.interests
     if (patch.goalsNote !== undefined) row.goals_note = patch.goalsNote
     if (patch.onboarded !== undefined) row.onboarded = patch.onboarded
+    if (patch.title !== undefined) row.title = patch.title
     this.must(await this.sb.from('profiles').update(row).eq('id', this.requireUid()))
   }
   async buyItem(itemId: string) {
@@ -542,4 +549,5 @@ const DEFAULT_PREFS: UserSettings['notificationPrefs'] = {
   level_up: true,
   connection: true,
   duo_level: true,
+  achievement: true,
 }
