@@ -68,8 +68,13 @@ function unplane(bytes: Uint8Array, count: number, step: number) {
 }
 
 async function inflate(res: Response): Promise<ArrayBuffer> {
-  const raw = await res.arrayBuffer()
-  const b = new Uint8Array(raw)
+  let raw = await res.arrayBuffer()
+  let b = new Uint8Array(raw)
+  // the test-link host serves no binary files: there the gzip ships as base64 text ("H4sI" = gzip magic)
+  if (b[0] === 0x48 && b[1] === 0x34 && b[2] === 0x73 && b[3] === 0x49) {
+    b = Uint8Array.from(atob(new TextDecoder().decode(b).trim()), (c) => c.charCodeAt(0))
+    raw = b.buffer as ArrayBuffer
+  }
   // some hosts already decode gzip on the wire; the packed file starts with a small header length
   if (b[0] !== 0x1f || b[1] !== 0x8b) return raw
   const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -78,7 +83,8 @@ async function inflate(res: Response): Promise<ArrayBuffer> {
 
 let cache: Promise<HumanData> | null = null
 export function loadHuman(): Promise<HumanData> {
-  cache ??= fetch(url)
+  const src = import.meta.env.VITE_BUNDLED_MAP === '1' ? url.replace(/\.bin$/, '.txt') : url
+  cache ??= fetch(src)
     .then((r) => {
       if (!r.ok) throw new Error('human.bin ' + r.status)
       return inflate(r)
