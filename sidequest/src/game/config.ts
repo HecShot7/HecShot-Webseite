@@ -23,6 +23,12 @@ export interface GameConfig {
     selfXpPerDay: number
     /** max rewarded missions per day from the same creator */
     peerMissionsPerCreatorPerDay: number
+    /** max rewarded self-made missions per day (only these count as progress) */
+    selfMissionsPerDay: number
+    /** max rewarded quest check-ins per day */
+    questsPerDay: number
+    /** max new missions a player may create per day */
+    missionsCreatedPerDay: number
     /** highest difficulty a player may assign to themself */
     maxSelfDifficulty: Difficulty
     /** highest difficulty for recurring quests */
@@ -63,6 +69,9 @@ export const DEFAULT_CONFIG: GameConfig = {
   caps: {
     selfXpPerDay: 600,
     peerMissionsPerCreatorPerDay: 8,
+    selfMissionsPerDay: 5,
+    questsPerDay: 12,
+    missionsCreatedPerDay: 40,
     maxSelfDifficulty: 'hard',
     maxQuestDifficulty: 'normal',
   },

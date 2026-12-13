@@ -29,14 +29,44 @@ select set_config('t.m2', public.create_mission(jsonb_build_object('title', 'Les
 select public.submit_completion((select id from public.mission_assignments where mission_id = t.v('m2')));
 select t.ok((select count(*) from public.player_achievements where user_id = t.v('h') and achievement_id = 'first-job') = 1, 'no double unlock');
 
--- saved place & quest
-insert into public.saved_locations (kind, name, lat, lng) values ('favorite', 'Park', 48.47, 7.94);
-select t.ok(exists (select 1 from public.player_achievements where user_id = t.v('h') and achievement_id = 'pin-drop'), 'first saved place → Revier markiert');
+-- saving places alone proves nothing; a GPS check-in on a rewarded mission does
+insert into public.saved_locations (kind, name, lat, lng) select 'favorite', 'Park ' || g, 48.47, 7.94 from generate_series(1, 30) g;
+select t.ok(not exists (select 1 from public.player_achievements where user_id = t.v('h') and achievement_id = 'pin-drop'), 'saved places do not unlock exploration');
+select set_config('t.mg', public.create_mission(jsonb_build_object('title', 'Zum Zwinger', 'difficulty', 'easy', 'recipientIds', jsonb_build_array(t.v('h')),
+  'completionMethod', 'gps', 'lat', 48.4703, 'lng', 7.9431, 'radiusM', 100))::text, false);
+select public.submit_completion((select id from public.mission_assignments where mission_id = t.v('mg')), '{"lat":48.4705,"lng":7.9433,"accuracy":10}');
+select t.ok(exists (select 1 from public.player_achievements where user_id = t.v('h') and achievement_id = 'pin-drop'), 'GPS check-in → Revier markiert');
+select t.ok((public.my_achievement_stats()->>'explored')::int = 1, 'one explored spot');
+
+-- farming attempt: scripted mini missions. Only 5 self missions a day are rewarded, only those count.
+do $$
+declare i int; mid uuid; total int := 0; r jsonb;
+begin
+  for i in 1..20 loop
+    mid := public.create_mission(jsonb_build_object('title', 'Farm ' || i, 'difficulty', 'mini', 'recipientIds', jsonb_build_array(t.v('h'))));
+    r := public.submit_completion((select id from public.mission_assignments where mission_id = mid));
+    total := total + (r->>'xp')::int;
+  end loop;
+  perform t.ok(total = 2 * 20, 'only 2 more of 20 farm missions rewarded (got ' || total || ' XP)');
+end $$;
+select t.ok((select missions_completed from public.profiles where id = t.v('h')) = 5, 'counter moved only for rewarded missions');
+select t.ok(not exists (select 1 from public.player_achievements where user_id = t.v('h') and achievement_id = 'hustler'), 'no Macher from farming');
+-- spam brake: 40 new missions per day
+do $$
+declare i int;
+begin
+  for i in 1..17 loop
+    perform public.create_mission(jsonb_build_object('title', 'Spam ' || i, 'difficulty', 'mini', 'recipientIds', jsonb_build_array(t.v('h'))));
+  end loop;
+end $$;
+select t.fails($$select public.create_mission(jsonb_build_object('title', 'Zu viel', 'difficulty', 'mini', 'recipientIds', jsonb_build_array(t.v('h'))))$$, 'Tageslimit');
+
+-- quest
 insert into public.recurring_quests (title, difficulty, frequency) values ('Wasser trinken', 'mini', 'daily');
 select public.complete_quest((select id from public.recurring_quests where title = 'Wasser trinken'));
 select t.ok(exists (select 1 from public.player_achievements where user_id = t.v('h') and achievement_id = 'routine'), 'first quest → Routine');
 
--- 10 missions (set as the system, earning them honestly takes a while) → Macher + title
+-- 10 rewarded missions (set as the system, earning them honestly takes days) → Macher + title
 reset role;
 update public.profiles set missions_completed = 10 where id = t.v('h');
 set role authenticated;

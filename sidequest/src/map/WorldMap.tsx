@@ -67,7 +67,7 @@ export interface WorldMapHandle {
   center(): { lat: number; lng: number }
 }
 
-interface Props {
+export interface Props {
   points: MapPoint[]
   player: Pos | null
   route: { lat: number; lng: number } | null

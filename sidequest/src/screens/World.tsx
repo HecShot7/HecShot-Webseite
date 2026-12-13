@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { WorldMap, type MapPoint, type WorldMapHandle } from '../map/WorldMap'
+import { WorldMap, type MapPoint, type WorldMapHandle } from '../map/LazyWorldMap'
 import { Hud } from '../components/Hud'
 import { Icon } from '../components/Icon'
 import { DifficultyPips, MISSION_TYPES, MissionGlyph, Rewards, Sheet, STATUS_LABEL, TypeBadge } from '../components/ui'
@@ -13,8 +13,10 @@ import type { MissionType, SavedLocationKind } from '../lib/types'
 import { sfx } from '../lib/sfx'
 import { demoSpots, fetchSpots, type Spot } from '../lib/spots'
 import { BUNDLED, BUNDLED_REGIONS } from '../map/style'
-import { SPOT, activitiesForSpot, type Activity } from '../game/activities'
-import { ActivitySheet } from './Board'
+import { SPOT } from '../game/spotMeta'
+import type { Activity } from '../game/activities'
+const SpotActivityList = lazy(() => import('./SpotActivities').then((m) => ({ default: m.SpotActivityList })))
+const ActivitySheet = lazy(() => import('./SpotActivities').then((m) => ({ default: m.ActivitySheet })))
 import { prefs } from '../lib/prefs'
 
 const PLACE_STYLE: Record<SavedLocationKind, { color: string; icon: string; label: string }> = {
@@ -362,19 +364,9 @@ export function World({ visible }: { visible: boolean }) {
             <h2 className="display mt-1 text-3xl">{selSpot.name}</h2>
             {pos && <p className="mt-1 font-cond font-bold text-gold">{distance(dist(selSpot.lat, selSpot.lng)!)} entfernt</p>}
             <div className="label mt-5 mb-2">Aufträge für diesen Ort</div>
-            <div className="space-y-2">
-              {activitiesForSpot(selSpot.cat).map((a) => (
-                <button key={a.id} className="flex w-full items-center gap-3 rounded-2xl bg-white/5 px-4 py-3 text-left" onClick={() => { setSpotActivity({ a, spot: selSpot }); setSelected(null) }}>
-                  <DifficultyPips d={a.difficulty} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{a.title}</span>
-                    <span className="block truncate text-xs text-mute">{a.desc}</span>
-                  </span>
-                  {a.who === 'duo' && <Icon name="heart" size={15} className="shrink-0 text-pink" />}
-                  <Icon name="chevron" size={16} className="shrink-0 text-mute" />
-                </button>
-              ))}
-            </div>
+            <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-white/5" />}>
+              <SpotActivityList cat={selSpot.cat} onPick={(a) => { setSpotActivity({ a, spot: selSpot }); setSelected(null) }} />
+            </Suspense>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button className="btn btn-ghost" onClick={() => setNavFor(selSpot)}>
                 <Icon name="route" size={18} /> Route
@@ -394,11 +386,15 @@ export function World({ visible }: { visible: boolean }) {
           </div>
         )}
       </Sheet>
-      <ActivitySheet
-        activity={spotActivity?.a ?? null}
-        place={spotActivity ? { lat: spotActivity.spot.lat, lng: spotActivity.spot.lng, name: spotActivity.spot.name } : null}
-        onClose={() => setSpotActivity(null)}
-      />
+      {spotActivity && (
+        <Suspense fallback={null}>
+          <ActivitySheet
+            activity={spotActivity.a}
+            place={{ lat: spotActivity.spot.lat, lng: spotActivity.spot.lng, name: spotActivity.spot.name }}
+            onClose={() => setSpotActivity(null)}
+          />
+        </Suspense>
+      )}
 
       {/* place sheet */}
       <Sheet open={!!selPlace} onClose={() => setSelected(null)}>

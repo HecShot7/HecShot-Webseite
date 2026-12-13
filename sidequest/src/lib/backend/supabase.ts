@@ -34,7 +34,7 @@ import { compressToBlob } from '../image'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>
 
-export const supabaseConfigured = () => !!(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
+export { supabaseConfigured } from './config'
 
 const fileId = () => crypto.randomUUID()
 

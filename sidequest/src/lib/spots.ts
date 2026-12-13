@@ -1,4 +1,4 @@
-import { SPOT, SPOT_CATS, type SpotCat } from '../game/activities'
+import { SPOT, SPOT_CATS, type SpotCat } from '../game/spotMeta'
 import { distanceM } from '../game/rules'
 
 /**

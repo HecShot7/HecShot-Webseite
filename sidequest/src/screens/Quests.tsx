@@ -10,7 +10,7 @@ import { DIFFICULTIES, DIFFICULTY_LABEL, SKILLS, SKILL_LABEL, type Difficulty, t
 import type { QuestFrequency, RecurringQuest } from '../lib/types'
 import { sfx } from '../lib/sfx'
 import { usePrefs } from '../lib/prefs'
-import { QUEST_IDEAS, type QuestIdea } from '../game/activities'
+import { QUEST_IDEAS, type QuestIdea } from '../game/questIdeas'
 
 type Tab = 'active' | 'daily' | 'sent' | 'log'
 const OPEN = ['accepted', 'in_progress', 'paused', 'awaiting_confirmation', 'scheduled']

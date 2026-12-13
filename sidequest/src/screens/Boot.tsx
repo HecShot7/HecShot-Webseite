@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { useGame } from '../lib/store'
-import { supabaseConfigured } from '../lib/backend/supabase'
+import { supabaseConfigured } from '../lib/backend/config'
 import { Icon } from '../components/Icon'
 import { Spinner } from '../components/ui'
 import { sfx } from '../lib/sfx'

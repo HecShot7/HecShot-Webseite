@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Backend } from './backend/types'
 import { DemoBackend } from './backend/demo'
-import { SupabaseBackend, supabaseConfigured } from './backend/supabase'
+import { supabaseConfigured } from './backend/config'
 import type { GameNotification, Mission, Assignment, RewardResult, Snapshot, NotificationPrefKey } from './types'
 import { configureFeedback, sfx } from './sfx'
 import { inQuietHours } from './format'
@@ -188,11 +188,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setPhase('boot')
       return
     }
-    const b: Backend = mode === 'demo' ? new DemoBackend() : new SupabaseBackend()
-    backendRef.current = b
-    if (b instanceof DemoBackend) b.start()
     ;(async () => {
       setPhase('loading')
+      // the Supabase client is only downloaded when someone actually plays online
+      const b: Backend = mode === 'demo' ? new DemoBackend() : new (await import('./backend/supabase')).SupabaseBackend()
+      if (cancelled) return
+      backendRef.current = b
+      if (b instanceof DemoBackend) b.start()
       const id = await b.currentUserId().catch(() => null)
       if (cancelled) return
       if (!id) {

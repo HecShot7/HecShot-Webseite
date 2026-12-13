@@ -381,17 +381,23 @@ export class DemoBackend implements Backend {
   private achievementStats(db: DB, user: string): AchievementStats {
     const p = db.profiles[user]
     const conns = db.connections.filter((c) => c.status === 'accepted' && (c.requesterId === user || c.addresseeId === user))
-    const qc = db.questCompletions.filter((c) => c.userId === user)
+    const qc = db.questCompletions.filter((c) => c.userId === user && c.xp > 0)
     return {
       missions: p?.missionsCompleted ?? 0,
-      crewDone: db.completions.filter((c) => c.userId === user && c.creatorId !== user).length,
-      sentDone: db.completions.filter((c) => c.creatorId === user && c.userId !== user).length,
+      crewDone: db.completions.filter((c) => c.userId === user && c.creatorId !== user && c.xp > 0).length,
+      sentDone: db.completions.filter((c) => c.creatorId === user && c.userId !== user && c.xp > 0).length,
       quests: qc.length,
       questDays: new Set(qc.map((c) => c.doneOn)).size,
       level: levelForXp(p?.xpTotal ?? 0, this.config),
       crew: conns.length,
       duo: Math.max(0, ...conns.map((c) => duoProgress(c.bondPoints, this.config).level)),
-      places: db.locations.filter((l) => l.ownerId === user).length,
+      explored: new Set(
+        db.completions
+          .filter((c) => c.userId === user && c.xp > 0)
+          .map((c) => db.assignments.find((x) => x.id === c.assignmentId)?.proof)
+          .filter((p): p is NonNullable<typeof p> => p?.lat != null && p?.lng != null)
+          .map((p) => `${Math.round(p.lat! / 0.002)}:${Math.round(p.lng! / 0.002)}`),
+      ).size,
       items: (db.items[user] ?? []).length,
       skills: Object.values(db.skills[user] ?? {}).filter((x) => (x ?? 0) > 0).length,
     }
@@ -493,6 +499,14 @@ export class DemoBackend implements Backend {
     if (isSelf) {
       const r = applySelfCap(xp, credits, this.selfXpToday(db, a.assigneeId, today), this.config)
       ;({ xp, credits, capped } = r)
+      const selfToday = db.completions.filter(
+        (c) => c.userId === a.assigneeId && c.creatorId === a.assigneeId && c.xp > 0 && localDate(new Date(c.createdAt), tz) === today,
+      ).length
+      if (selfToday >= this.config.caps.selfMissionsPerDay) {
+        xp = 0
+        credits = 0
+        capped = true
+      }
     } else {
       const count = db.completions.filter(
         (c) => c.userId === a.assigneeId && c.creatorId === m.creatorId && c.xp > 0 && localDate(new Date(c.createdAt), tz) === today,
@@ -507,7 +521,7 @@ export class DemoBackend implements Backend {
     db.completions.push(completion)
     const lv = this.book(db, a.assigneeId, xp, credits, isSelf ? 'self_mission' : 'mission', a.id, `Mission: ${m.title}`)
     this.addSkillXp(db, a.assigneeId, m.skills, xp)
-    db.profiles[a.assigneeId].missionsCompleted++
+    if (xp > 0) db.profiles[a.assigneeId].missionsCompleted++ // capped completions can't be farmed for unlocks
     a.status = 'completed'
     a.completedAt = now()
 
@@ -690,6 +704,11 @@ export class DemoBackend implements Backend {
       if (!input.title.trim() || input.title.length > 120) throw new GameError('Titel: 1–120 Zeichen')
       if (recipients.length === 0) throw new GameError('Mindestens ein Empfänger erforderlich')
       if (recipients.length > 8) throw new GameError('Maximal 8 Empfänger')
+      const tz = db.settings[me]?.timezone
+      const today = localDate(new Date(), tz)
+      if (db.missions.filter((m) => m.creatorId === me && localDate(new Date(m.createdAt), tz) === today).length >= c.caps.missionsCreatedPerDay) {
+        throw new GameError(`Tageslimit erreicht: höchstens ${c.caps.missionsCreatedPerDay} neue Missionen pro Tag`)
+      }
       if (!recipients.every((r) => this.isConnected(db, me, r))) throw new GameError('Empfänger ist nicht mit dir verbunden')
       const closed = recipients.find((r) => r !== me && db.settings[r]?.acceptMissions === false)
       if (closed) throw new GameError(`${this.name(db, closed)} nimmt gerade keine Missionen an`)
@@ -987,7 +1006,12 @@ export class DemoBackend implements Backend {
       if (!questState({ ...q, completions }, today).canComplete) throw new GameError('Für diesen Zeitraum bereits erledigt')
       if (q.valueTarget != null && (value == null || value < q.valueTarget)) throw new GameError(`Ziel: ${q.valueTarget} ${q.valueUnit ?? ''}`)
       const r = this.config.rewards[q.difficulty as Difficulty]
-      const { xp, credits, capped } = applySelfCap(r.xp, r.credits, this.selfXpToday(db, me, today), this.config)
+      let { xp, credits, capped } = applySelfCap(r.xp, r.credits, this.selfXpToday(db, me, today), this.config)
+      if (db.questCompletions.filter((c) => c.userId === me && c.doneOn === today && c.xp > 0).length >= this.config.caps.questsPerDay) {
+        xp = 0
+        credits = 0
+        capped = true
+      }
       const cid = uid()
       db.questCompletions.push({ id: cid, questId: q.id, userId: me, doneOn: today, value: value ?? null, xp, createdAt: now() })
       const lv = this.book(db, me, xp, credits, 'quest', cid, `Daily Quest: ${q.title}`)

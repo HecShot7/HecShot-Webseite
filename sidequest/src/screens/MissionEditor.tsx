@@ -10,7 +10,7 @@ import { baseRewards, difficultyIndex } from '../game/rules'
 import type { CompletionMethod, MissionType } from '../lib/types'
 import { fromLocalInput } from '../lib/format'
 import { geocode, currentPosition, type GeoResult } from '../lib/geo'
-import { WorldMap } from '../map/WorldMap'
+import { WorldMap } from '../map/LazyWorldMap'
 import { sfx } from '../lib/sfx'
 import { ACTIVITY } from '../game/activities'
 

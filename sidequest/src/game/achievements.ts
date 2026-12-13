@@ -15,7 +15,7 @@ export type AchievementMetric =
   | 'level'
   | 'crew' // accepted connections
   | 'duo' // best duo level
-  | 'places' // saved places
+  | 'explored' // distinct spots (~200 m) where you checked in by GPS on a rewarded mission
   | 'items' // wardrobe items bought
   | 'skills' // skills with any XP (max 7)
 
@@ -37,7 +37,7 @@ export interface Achievement {
 
 export type AchievementStats = Record<AchievementMetric, number>
 
-export const METRICS: AchievementMetric[] = ['missions', 'crewDone', 'sentDone', 'quests', 'questDays', 'level', 'crew', 'duo', 'places', 'items', 'skills']
+export const METRICS: AchievementMetric[] = ['missions', 'crewDone', 'sentDone', 'quests', 'questDays', 'level', 'crew', 'duo', 'explored', 'items', 'skills']
 
 export const EMPTY_STATS: AchievementStats = Object.fromEntries(METRICS.map((m) => [m, 0])) as AchievementStats
 
@@ -55,7 +55,7 @@ const a = (
 
 export const ACHIEVEMENTS: Achievement[] = [
   // missions
-  a('first-job', 'Erster Job', 'Schließe deine erste Mission ab.', 'missions', 1, 'bronze', 25, 'flag'),
+  a('first-job', 'Erster Job', 'Schließe deine erste belohnte Mission ab.', 'missions', 1, 'bronze', 25, 'flag'),
   a('hustler', 'Macher', 'Schließe 10 Missionen ab.', 'missions', 10, 'bronze', 50, 'bolt', 'Macher'),
   a('professional', 'Profi', 'Schließe 25 Missionen ab.', 'missions', 25, 'silver', 100, 'target', 'Profi'),
   a('kingpin', 'Kingpin', 'Schließe 50 Missionen ab.', 'missions', 50, 'gold', 200, 'trophy', 'Kingpin'),
@@ -89,9 +89,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   a('duo-5', 'Blindes Verständnis', 'Erreiche Duo-Level 5 mit jemandem.', 'duo', 5, 'silver', 150, 'bond', 'Komplize'),
   a('duo-10', 'Unzertrennlich', 'Erreiche Duo-Level 10 mit jemandem.', 'duo', 10, 'gold', 400, 'heart', 'Unzertrennlich'),
   // world
-  a('pin-drop', 'Revier markiert', 'Speichere deinen ersten Ort.', 'places', 1, 'bronze', 15, 'pin'),
-  a('local', 'Ortskundig', 'Speichere 10 Orte.', 'places', 10, 'silver', 75, 'compass', 'Ortskundig'),
-  a('cartographer', 'Kartograf', 'Speichere 25 Orte.', 'places', 25, 'gold', 200, 'world', 'Kartograf'),
+  a('pin-drop', 'Revier markiert', 'Check dich zum ersten Mal per GPS an einem Missionsort ein.', 'explored', 1, 'bronze', 25, 'pin'),
+  a('local', 'Ortskundig', 'Per GPS-Check-in an 10 verschiedenen Orten gewesen.', 'explored', 10, 'silver', 150, 'compass', 'Ortskundig'),
+  a('cartographer', 'Kartograf', 'Per GPS-Check-in an 25 verschiedenen Orten gewesen.', 'explored', 25, 'gold', 400, 'world', 'Kartograf'),
   // style
   a('fresh-fit', 'Neuer Look', 'Kauf dein erstes Teil im Shop.', 'items', 1, 'bronze', 15, 'coin'),
   a('drip', 'Drip', 'Besitze 10 gekaufte Teile.', 'items', 10, 'silver', 75, 'sparkle', 'Drip Lord'),
@@ -119,7 +119,7 @@ export const METRIC_LABEL: Record<AchievementMetric, string> = {
   level: 'Level',
   crew: 'Crew',
   duo: 'Duo-Level',
-  places: 'Orte',
+  explored: 'Erkundete Orte',
   items: 'Teile',
   skills: 'Skills',
 }

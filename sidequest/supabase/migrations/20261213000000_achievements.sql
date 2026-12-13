@@ -8,7 +8,7 @@ create table public.achievements (
   id text primary key,
   name text not null,
   description text not null,
-  metric text not null check (metric in ('missions','crewDone','sentDone','quests','questDays','level','crew','duo','places','items','skills')),
+  metric text not null check (metric in ('missions','crewDone','sentDone','quests','questDays','level','crew','duo','explored','items','skills')),
   goal int not null check (goal > 0),
   tier text not null check (tier in ('bronze','silver','gold','legend')),
   credits int not null check (credits >= 0),
@@ -18,7 +18,7 @@ create table public.achievements (
 
 -- generated from src/game/achievements.ts (achievements.test.ts checks both stay equal)
 insert into public.achievements (id, name, description, metric, goal, tier, credits, title, sort) values
-  ('first-job', 'Erster Job', 'Schließe deine erste Mission ab.', 'missions', 1, 'bronze', 25, null, 0),
+  ('first-job', 'Erster Job', 'Schließe deine erste belohnte Mission ab.', 'missions', 1, 'bronze', 25, null, 0),
   ('hustler', 'Macher', 'Schließe 10 Missionen ab.', 'missions', 10, 'bronze', 50, 'Macher', 1),
   ('professional', 'Profi', 'Schließe 25 Missionen ab.', 'missions', 25, 'silver', 100, 'Profi', 2),
   ('kingpin', 'Kingpin', 'Schließe 50 Missionen ab.', 'missions', 50, 'gold', 200, 'Kingpin', 3),
@@ -47,9 +47,9 @@ insert into public.achievements (id, name, description, metric, goal, tier, cred
   ('duo-3', 'Eingespielt', 'Erreiche Duo-Level 3 mit jemandem.', 'duo', 3, 'bronze', 50, null, 26),
   ('duo-5', 'Blindes Verständnis', 'Erreiche Duo-Level 5 mit jemandem.', 'duo', 5, 'silver', 150, 'Komplize', 27),
   ('duo-10', 'Unzertrennlich', 'Erreiche Duo-Level 10 mit jemandem.', 'duo', 10, 'gold', 400, 'Unzertrennlich', 28),
-  ('pin-drop', 'Revier markiert', 'Speichere deinen ersten Ort.', 'places', 1, 'bronze', 15, null, 29),
-  ('local', 'Ortskundig', 'Speichere 10 Orte.', 'places', 10, 'silver', 75, 'Ortskundig', 30),
-  ('cartographer', 'Kartograf', 'Speichere 25 Orte.', 'places', 25, 'gold', 200, 'Kartograf', 31),
+  ('pin-drop', 'Revier markiert', 'Check dich zum ersten Mal per GPS an einem Missionsort ein.', 'explored', 1, 'bronze', 25, null, 29),
+  ('local', 'Ortskundig', 'Per GPS-Check-in an 10 verschiedenen Orten gewesen.', 'explored', 10, 'silver', 150, 'Ortskundig', 30),
+  ('cartographer', 'Kartograf', 'Per GPS-Check-in an 25 verschiedenen Orten gewesen.', 'explored', 25, 'gold', 400, 'Kartograf', 31),
   ('fresh-fit', 'Neuer Look', 'Kauf dein erstes Teil im Shop.', 'items', 1, 'bronze', 15, null, 32),
   ('drip', 'Drip', 'Besitze 10 gekaufte Teile.', 'items', 10, 'silver', 75, 'Drip Lord', 33),
   ('collector', 'Sammler', 'Besitze 30 gekaufte Teile.', 'items', 30, 'gold', 200, 'Sammler', 34),
@@ -81,15 +81,19 @@ create or replace function public.achievement_stats(p_user uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'missions', coalesce((select missions_completed from public.profiles where id = p_user), 0),
-    'crewDone', (select count(*) from public.mission_completions where user_id = p_user and creator_id <> p_user),
-    'sentDone', (select count(*) from public.mission_completions where creator_id = p_user and user_id <> p_user),
-    'quests', (select count(*) from public.quest_completions where user_id = p_user),
-    'questDays', (select count(distinct done_on) from public.quest_completions where user_id = p_user),
+    -- only rewarded (xp > 0) completions count: daily caps make farming pointless
+    'crewDone', (select count(*) from public.mission_completions where user_id = p_user and creator_id <> p_user and xp > 0),
+    'sentDone', (select count(*) from public.mission_completions where creator_id = p_user and user_id <> p_user and xp > 0),
+    'quests', (select count(*) from public.quest_completions where user_id = p_user and xp > 0),
+    'questDays', (select count(distinct done_on) from public.quest_completions where user_id = p_user and xp > 0),
     'level', coalesce((select public.level_for_xp(xp_total) from public.profiles where id = p_user), 1),
     'crew', (select count(*) from public.connections where status = 'accepted' and p_user in (requester_id, addressee_id)),
     'duo', coalesce((select max(public.duo_level_for(bond_points)) from public.connections
                      where status = 'accepted' and p_user in (requester_id, addressee_id)), 0),
-    'places', (select count(*) from public.saved_locations where owner_id = p_user),
+    -- distinct ~200 m cells with a verified GPS check-in on a rewarded mission
+    'explored', (select count(distinct round(((a.proof->>'lat')::float8 / 0.002)::numeric)::text || ':' || round(((a.proof->>'lng')::float8 / 0.002)::numeric)::text)
+                 from public.mission_completions c join public.mission_assignments a on a.id = c.assignment_id
+                 where c.user_id = p_user and c.xp > 0 and a.proof ? 'lat'),
     'items', (select count(*) from public.player_items where user_id = p_user),
     'skills', (select count(*) from public.player_skills where user_id = p_user and xp > 0)
   )
@@ -132,7 +136,6 @@ begin
     when 'mission_completions' then perform public.check_achievements(new.user_id); perform public.check_achievements(new.creator_id);
     when 'quest_completions' then perform public.check_achievements(new.user_id);
     when 'connections' then perform public.check_achievements(new.requester_id); perform public.check_achievements(new.addressee_id);
-    when 'saved_locations' then perform public.check_achievements(new.owner_id);
     when 'player_items' then perform public.check_achievements(new.user_id);
     when 'player_skills' then perform public.check_achievements(new.user_id);
   end case;
@@ -147,8 +150,6 @@ create trigger mission_completions_achievements after insert on public.mission_c
 create trigger quest_completions_achievements after insert on public.quest_completions
   for each row execute function public.achievements_trigger();
 create trigger connections_achievements after insert or update of status, bond_points on public.connections
-  for each row execute function public.achievements_trigger();
-create trigger saved_locations_achievements after insert on public.saved_locations
   for each row execute function public.achievements_trigger();
 create trigger player_items_achievements after insert on public.player_items
   for each row execute function public.achievements_trigger();

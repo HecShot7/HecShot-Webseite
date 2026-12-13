@@ -4,17 +4,18 @@ import { useGame } from './lib/store'
 import { navigate, useRoute } from './lib/router'
 import { prefs } from './lib/prefs'
 import { Auth, Boot, Loading } from './screens/Boot'
-import { Onboarding } from './screens/Onboarding'
 import { World } from './screens/World'
-import { Quests } from './screens/Quests'
-import { Phone, Chat } from './screens/Phone'
-import { Crew } from './screens/Crew'
-import { Player } from './screens/Player'
-import { Settings } from './screens/Settings'
-import { MissionDetail } from './screens/MissionDetail'
 import { BottomNav, OfflineBanner, Toasts, type Tab } from './components/Chrome'
 import { MissionCompleteLayer } from './components/MissionComplete'
 
+const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })))
+const Quests = lazy(() => import('./screens/Quests').then((m) => ({ default: m.Quests })))
+const Crew = lazy(() => import('./screens/Crew').then((m) => ({ default: m.Crew })))
+const Player = lazy(() => import('./screens/Player').then((m) => ({ default: m.Player })))
+const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })))
+const MissionDetail = lazy(() => import('./screens/MissionDetail').then((m) => ({ default: m.MissionDetail })))
+const Phone = lazy(() => import('./screens/Phone').then((m) => ({ default: m.Phone })))
+const Chat = lazy(() => import('./screens/Phone').then((m) => ({ default: m.Chat })))
 const Shop = lazy(() => import('./screens/Shop').then((m) => ({ default: m.Shop })))
 const Board = lazy(() => import('./screens/Board').then((m) => ({ default: m.Board })))
 const Achievements = lazy(() => import('./screens/Achievements').then((m) => ({ default: m.Achievements })))
@@ -44,7 +45,7 @@ export function App() {
       )
     return <Root><Loading /></Root>
   }
-  if (!snap.me.onboarded) return <Root><Onboarding /></Root>
+  if (!snap.me.onboarded) return <Root><Suspense fallback={<Loading />}><Onboarding /></Suspense></Root>
   return <Root><Shell /></Root>
 }
 
@@ -83,10 +84,12 @@ function Shell() {
       </div>
       {base !== 'world' && (
         <div className={overlay ? 'hidden' : ''}>
-          {base === 'quests' && <Quests />}
-          {base === 'phone' && <Phone />}
-          {base === 'crew' && <Crew />}
-          {base === 'player' && <Player />}
+          <Suspense fallback={<Loading />}>
+            {base === 'quests' && <Quests />}
+            {base === 'phone' && <Phone />}
+            {base === 'crew' && <Crew />}
+            {base === 'player' && <Player />}
+          </Suspense>
         </div>
       )}
       {!overlay && <BottomNav active={base} />}
@@ -100,9 +103,11 @@ function Shell() {
             exit={{ opacity: 0, y: 24 }}
             transition={{ duration: 0.22 }}
           >
-            {overlay === 'mission' && id && <MissionDetail id={id} />}
-            {overlay === 'chat' && id && <Chat id={id} />}
-            {overlay === 'settings' && <Settings />}
+            <Suspense fallback={<Loading />}>
+              {overlay === 'mission' && id && <MissionDetail id={id} />}
+              {overlay === 'chat' && id && <Chat id={id} />}
+              {overlay === 'settings' && <Settings />}
+            </Suspense>
             {overlay === 'shop' && (
               <Suspense fallback={<Loading text="Lade Shop …" />}>
                 <Shop store={id} item={route.query.get('item')} />
