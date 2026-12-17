@@ -8,6 +8,7 @@
    "doubleSided": true,
    "dye": "hair_afro01_dye.webp",
    "kind": "hair",
+   "luma": 0.0037,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -20,6 +21,7 @@
    "doubleSided": true,
    "dye": "hair_bob01_dye.webp",
    "kind": "hair",
+   "luma": 0.0205,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -32,6 +34,7 @@
    "doubleSided": true,
    "dye": "hair_braid01_dye.webp",
    "kind": "hair",
+   "luma": 0.0109,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -44,6 +47,7 @@
    "doubleSided": false,
    "dye": "hair_culturalibre_hair_01_dye.webp",
    "kind": "hair",
+   "luma": 0.0063,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -56,6 +60,7 @@
    "doubleSided": true,
    "dye": "hair_culturalibre_hair_02_dye.webp",
    "kind": "hair",
+   "luma": 0.0266,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -68,6 +73,7 @@
    "doubleSided": false,
    "dye": "hair_culturalibre_hair_05_dye.webp",
    "kind": "hair",
+   "luma": 0.0288,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -80,6 +86,7 @@
    "doubleSided": true,
    "dye": "hair_elvs_double_mh_braid_dye.webp",
    "kind": "hair",
+   "luma": 0.0078,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -92,6 +99,7 @@
    "doubleSided": true,
    "dye": "hair_elvs_french_braid_variation_dye.webp",
    "kind": "hair",
+   "luma": 0.0122,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -104,6 +112,7 @@
    "doubleSided": true,
    "dye": "hair_elvs_reverse_french_braid_bun_dye.webp",
    "kind": "hair",
+   "luma": 0.0106,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -116,6 +125,7 @@
    "doubleSided": true,
    "dye": null,
    "kind": "eyebrows",
+   "luma": null,
    "normal": null,
    "roughness": 0.8,
    "z": 5
@@ -128,6 +138,7 @@
    "doubleSided": true,
    "dye": null,
    "kind": "eyebrows",
+   "luma": null,
    "normal": null,
    "roughness": 0.8,
    "z": 5
@@ -140,6 +151,7 @@
    "doubleSided": true,
    "dye": null,
    "kind": "eyebrows",
+   "luma": null,
    "normal": null,
    "roughness": 0.8,
    "z": 5
@@ -152,6 +164,7 @@
    "doubleSided": true,
    "dye": null,
    "kind": "eyebrows",
+   "luma": null,
    "normal": null,
    "roughness": 0.8,
    "z": 5
@@ -164,6 +177,7 @@
    "doubleSided": true,
    "dye": null,
    "kind": "eyebrows",
+   "luma": null,
    "normal": null,
    "roughness": 0.8,
    "z": 5
@@ -176,6 +190,7 @@
    "doubleSided": true,
    "dye": null,
    "kind": "eyelashes",
+   "luma": null,
    "normal": null,
    "roughness": 0.8,
    "z": 5
@@ -188,6 +203,7 @@
    "doubleSided": true,
    "dye": null,
    "kind": "eyelashes",
+   "luma": null,
    "normal": null,
    "roughness": 0.8,
    "z": 5
@@ -200,6 +216,7 @@
    "doubleSided": false,
    "dye": "outfit_female_elegantsuit01_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_female_elegantsuit01_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -212,6 +229,7 @@
    "doubleSided": false,
    "dye": "outfit_female_sportsuit01_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_female_sportsuit01_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -224,6 +242,7 @@
    "doubleSided": false,
    "dye": "outfit_female_sportsuit01_racer_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_female_sportsuit01_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -236,6 +255,7 @@
    "doubleSided": true,
    "dye": "hair_long01_dye.webp",
    "kind": "hair",
+   "luma": 0.0248,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -248,6 +268,7 @@
    "doubleSided": false,
    "dye": "outfit_male_casualsuit01_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_male_casualsuit01_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -260,6 +281,7 @@
    "doubleSided": false,
    "dye": "outfit_male_casualsuit03_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_male_casualsuit03_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -272,6 +294,7 @@
    "doubleSided": false,
    "dye": "outfit_male_casualsuit05_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_male_casualsuit05_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -284,6 +307,7 @@
    "doubleSided": false,
    "dye": "outfit_male_casualsuit06_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_male_casualsuit06_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -296,6 +320,7 @@
    "doubleSided": false,
    "dye": "outfit_male_elegantsuit01_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": null,
    "roughness": 0.85,
    "z": 50
@@ -308,6 +333,7 @@
    "doubleSided": false,
    "dye": "outfit_male_worksuit01_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_male_worksuit01_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -320,6 +346,7 @@
    "doubleSided": true,
    "dye": "outfit_mindfront_kimono_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_mindfront_kimono_normal.webp",
    "roughness": 0.85,
    "z": 61
@@ -332,6 +359,7 @@
    "doubleSided": true,
    "dye": "hair_ponytail01_dye.webp",
    "kind": "hair",
+   "luma": 0.0669,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -344,6 +372,7 @@
    "doubleSided": false,
    "dye": "hair_rehmanpolanski_hair_bun_brown_dye.webp",
    "kind": "hair",
+   "luma": 0.0585,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -356,6 +385,7 @@
    "doubleSided": false,
    "dye": null,
    "kind": "shoes",
+   "luma": null,
    "normal": null,
    "roughness": 0.55,
    "z": 5
@@ -368,6 +398,7 @@
    "doubleSided": false,
    "dye": null,
    "kind": "shoes",
+   "luma": null,
    "normal": "outfit_shoes04_normal.webp",
    "roughness": 0.55,
    "z": 5
@@ -380,6 +411,7 @@
    "doubleSided": false,
    "dye": null,
    "kind": "shoes",
+   "luma": null,
    "normal": null,
    "roughness": 0.55,
    "z": 5
@@ -392,6 +424,7 @@
    "doubleSided": true,
    "dye": "hair_short01_dye.webp",
    "kind": "hair",
+   "luma": 0.0123,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -404,6 +437,7 @@
    "doubleSided": true,
    "dye": "hair_short02_dye.webp",
    "kind": "hair",
+   "luma": 0.0535,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -416,6 +450,7 @@
    "doubleSided": true,
    "dye": "hair_short03_dye.webp",
    "kind": "hair",
+   "luma": 0.0523,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -428,6 +463,7 @@
    "doubleSided": true,
    "dye": "hair_short04_dye.webp",
    "kind": "hair",
+   "luma": 0.0186,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -440,6 +476,7 @@
    "doubleSided": false,
    "dye": "hair_toigo_blunt_bob_with_bangs_dye.webp",
    "kind": "hair",
+   "luma": 0.0669,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -452,6 +489,7 @@
    "doubleSided": false,
    "dye": "outfit_toigo_bodice_dress_with_lace_ruffle_skirt_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": null,
    "roughness": 0.85,
    "z": 50
@@ -464,6 +502,7 @@
    "doubleSided": false,
    "dye": "hair_toigo_curled_under_bob_dye.webp",
    "kind": "hair",
+   "luma": 0.157,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -476,6 +515,7 @@
    "doubleSided": false,
    "dye": "outfit_toigo_cut_out_dress_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": null,
    "roughness": 0.85,
    "z": 50
@@ -488,6 +528,7 @@
    "doubleSided": false,
    "dye": "outfit_toigo_female_double-breasted_suit_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_toigo_female_double-breasted_suit_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -500,6 +541,7 @@
    "doubleSided": false,
    "dye": "outfit_toigo_female_suit_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": null,
    "roughness": 0.85,
    "z": 50
@@ -512,6 +554,7 @@
    "doubleSided": false,
    "dye": "outfit_toigo_halter_dress_with_fluted_skirt_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": null,
    "roughness": 0.85,
    "z": 50
@@ -524,6 +567,7 @@
    "doubleSided": false,
    "dye": "hair_toigo_inverted_bob_dye.webp",
    "kind": "hair",
+   "luma": 0.5356,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -536,6 +580,7 @@
    "doubleSided": false,
    "dye": "hair_toigo_inverted_bob_with_bangs_dye.webp",
    "kind": "hair",
+   "luma": 0.0182,
    "normal": null,
    "roughness": 0.65,
    "z": 50
@@ -548,6 +593,7 @@
    "doubleSided": false,
    "dye": "outfit_toigo_male_double-breasted_suit_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_toigo_male_double-breasted_suit_normal.webp",
    "roughness": 0.85,
    "z": 50
@@ -560,6 +606,7 @@
    "doubleSided": false,
    "dye": "outfit_toigo_suit_with_dinner_jacket_dye.webp",
    "kind": "outfits",
+   "luma": null,
    "normal": "outfit_toigo_suit_with_dinner_jacket_normal.webp",
    "roughness": 0.85,
    "z": 50

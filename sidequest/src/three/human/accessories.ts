@@ -23,6 +23,8 @@ interface Head {
   lobe: [THREE.Vector3, THREE.Vector3]
   earTop: [THREE.Vector3, THREE.Vector3]
   eye: [THREE.Vector3, THREE.Vector3]
+  /** frontmost skin depth near (x, y): where something worn on the face must stay in front of */
+  front(x: number, y: number, r?: number): number
 }
 
 /** spherical depth map of the head around the skull centre */
@@ -111,7 +113,17 @@ function measureHead(ctx: Ctx, padAt: (v: number) => number, earsCovered = false
     const t0 = Math.floor(ft), p0 = Math.floor(fp), a = ft - t0, b = fp - p0
     return (at(g, t0, p0) * (1 - b) + at(g, t0, p0 + 1) * b) * (1 - a) + (at(g, t0 + 1, p0) * (1 - b) + at(g, t0 + 1, p0 + 1) * b) * a
   }
-  return { c, top, eyeY, lobe: [loL, loR], earTop: [hiL, hiR], eye: [eyeL, eyeR], dist }
+  const face: number[] = []
+  for (const v of verts) if (Math.abs(pos[v * 3 + 1] - eyeY) < 0.06 && pos[v * 3 + 2] > eyeL.z - 0.04) face.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])
+  const front = (x: number, y: number, r = 0.006) => {
+    let z = -Infinity
+    for (let i = 0; i < face.length; i += 3) {
+      const dx = face[i] - x, dy = face[i + 1] - y
+      if (dx * dx + dy * dy < r * r && face[i + 2] > z) z = face[i + 2]
+    }
+    return z === -Infinity ? eyeL.z : z
+  }
+  return { c, top, eyeY, lobe: [loL, loR], earTop: [hiL, hiR], eye: [eyeL, eyeR], dist, front }
 }
 
 const dirOf = (th: number, phi: number) => new THREE.Vector3(Math.sin(th) * Math.sin(phi), Math.cos(th), Math.sin(th) * Math.cos(phi))
@@ -395,11 +407,10 @@ export function addAccessories(ctx: Ctx) {
     const lensMat = new THREE.MeshPhysicalMaterial({ color: lc, transparent: true, opacity: lo, roughness: 0.05, metalness: 0.2, clearcoat: 1, side: THREE.DoubleSide, emissive: id === 'face-led' ? lc : '#000', emissiveIntensity: id === 'face-led' ? 0.6 : 0 })
     const [eL, eR] = h.eye
     const ipd = Math.abs(eL.x - eR.x)
-    const z = Math.max(eL.z, eR.z) + 0.022
-    const y = (eL.y + eR.y) / 2 + 0.002
+    const y = (eL.y + eR.y) / 2 - 0.001
+    const W = ipd * 0.42, Hh = ipd * 0.29
     const lens = () => {
       const s = new THREE.Shape()
-      const W = ipd * 0.44, Hh = ipd * 0.33
       if (id === 'face-round') s.absarc(0, 0, W * 0.82, 0, Math.PI * 2, false)
       else if (id === 'face-heart') {
         s.moveTo(0, -Hh * 1.05)
@@ -429,28 +440,45 @@ export function addAccessories(ctx: Ctx) {
       }
       return s
     }
+    // one lens plane per eye, just clear of brow, cheek and nose; the outer half wraps back
+    // towards the temple but never into the skin
+    const rim = id === 'face-shades' ? 0.0026 : 0.0013
+    const ends: THREE.Vector3[] = []
     for (const [e, sx] of [[eL, 1], [eR, -1]] as const) {
       const shape = lens()
       const cx = e.x + sx * 0.002
-      const pts = shape.getSpacedPoints(64).slice(0, -1).map((p) => new THREE.Vector3(cx + p.x * (id === 'face-aviator' ? sx : 1), y + p.y, z - Math.abs(p.x) * 0.12))
-      add(head, tube(pts, id === 'face-shades' ? 0.0026 : 0.0013, true, 80, 6), frameMat)
+      const flip = id === 'face-aviator' ? sx : 1
+      const outline = shape.getSpacedPoints(64).slice(0, -1)
+      let plane = e.z + 0.022
+      for (const p of outline) if (Math.abs(p.x) < W * 0.85) plane = Math.max(plane, h.front(cx + p.x * flip, y + p.y, 0.004) + rim + 0.004)
+      const zAt = (lx: number, ly: number) => {
+        const out = Math.max(0, lx * sx) / W
+        return Math.max(plane - out * out * ipd * 0.16, h.front(cx + lx, y + ly, 0.005) + rim + 0.003)
+      }
+      const pts = outline.map((p) => new THREE.Vector3(cx + p.x * flip, y + p.y, zAt(p.x * flip, p.y)))
+      add(head, tube(pts, rim, true, 80, 6), frameMat)
       const lg = new THREE.ShapeGeometry(shape, 24)
       const lp = lg.attributes.position
       for (let i = 0; i < lp.count; i++) {
-        const lx = lp.getX(i) * (id === 'face-aviator' ? sx : 1)
-        lp.setXYZ(i, cx + lx, y + lp.getY(i), z - Math.abs(lp.getX(i)) * 0.12 - 0.0005)
+        const lx = lp.getX(i) * flip
+        lp.setXYZ(i, cx + lx, y + lp.getY(i), zAt(lx, lp.getY(i)) - 0.0004)
       }
       lg.computeVertexNormals()
       add(head, lg, lensMat)
       // temple arm to the ear
-      const outer = new THREE.Vector3(cx + sx * ipd * 0.45, y + ipd * 0.15, z - ipd * 0.06)
+      const ox = W * 0.98
+      const outer = new THREE.Vector3(cx + sx * ox, y + Hh * 0.55, zAt(sx * ox, Hh * 0.55))
       const ear = h.earTop[sx > 0 ? 0 : 1].clone()
-      const pts2 = [outer, outer.clone().lerp(ear, 0.5).add(new THREE.Vector3(sx * 0.008, 0.004, 0)), ear.clone().add(new THREE.Vector3(-sx * 0.004, 0.003, -0.005)), ear.clone().add(new THREE.Vector3(-sx * 0.008, -0.02, -0.02))]
-      add(head, tube(pts2, id === 'face-shades' ? 0.0022 : 0.0012, false, 24, 5), frameMat)
+      const mid = outer.clone().lerp(ear, 0.5)
+      mid.x = sx * Math.max(Math.abs(mid.x), Math.abs(ear.x) + 0.004)
+      const pts2 = [outer, mid.add(new THREE.Vector3(0, 0.003, 0)), ear.clone().add(new THREE.Vector3(-sx * 0.002, 0.003, -0.005)), ear.clone().add(new THREE.Vector3(-sx * 0.006, -0.02, -0.02))]
+      add(head, tube(pts2, rim * 0.85, false, 24, 5), frameMat)
+      ends.push(new THREE.Vector3(cx - sx * W * 0.97, y + Hh * 0.25, zAt(-sx * W * 0.97, Hh * 0.25)))
     }
-    // bridge
-    const bridge = [new THREE.Vector3(eL.x - ipd * 0.43, y + ipd * 0.05, z - ipd * 0.05), new THREE.Vector3(0, y + ipd * 0.11, z + 0.002), new THREE.Vector3(eR.x + ipd * 0.43, y + ipd * 0.05, z - ipd * 0.05)]
-    add(head, tube(bridge, id === 'face-shades' ? 0.0026 : 0.0013, false, 16, 5), frameMat)
+    // bridge over the nose
+    const by = y + Hh * 0.3
+    const bridge = [ends[0], new THREE.Vector3(0, by + 0.002, Math.max(ends[0].z, h.front(0, by, 0.006) + rim + 0.003)), ends[1]]
+    add(head, tube(bridge, rim, false, 16, 5), frameMat)
   }
 
   // ---------------------------------------------------------------- earrings

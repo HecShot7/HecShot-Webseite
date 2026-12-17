@@ -289,6 +289,9 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look, we
   const lip = new Float32Array(body.vert.length)
   for (let i = 0; i < lip.length; i++) lip[i] = data.lip[body.vert[i]] / 255
   bodyMesh.geometry.setAttribute('lip', new THREE.BufferAttribute(lip, 1))
+  const hp = wear?.sel.hair ? wear.set.proxies.get(wear.sel.hair) : undefined
+  const hpts = hp && wear ? opaqueHair(hp, fitProxy(hp, pos), wear.set.tex.get(WEAR[hp.id]?.diffuse ?? '')) : undefined
+  bodyMesh.geometry.setAttribute('hcov', new THREE.BufferAttribute(hpts ? hairCover(ctx, body.vert, hpts) : new Float32Array(body.vert.length), 1))
   bodyMesh.name = 'body'
 
   // ---------------------------------------------------------------- eyes, lashes, teeth
@@ -429,7 +432,7 @@ function addWear(ctx: Ctx, set: WearSet, sel: Selection, hairC: string) {
   piece(sel.shoes)
   piece(sel.hat, sel.hatTint ? { tint: new THREE.Color(sel.hatTint), tintK: 0.85 } : {})
   const hc = new THREE.Color(hairC)
-  const hair = piece(sel.hair, { tint: hc, tintK: 1 }, 0, 'edge')
+  const hair = piece(sel.hair, { tint: hc, tintK: 1, roughness: 0.5, detail: (sel.hair && WEAR[sel.hair]?.luma) || undefined }, 0, 'edge')
   const hp = sel.hair && set.proxies.get(sel.hair)
   if (hp) ctx.hairPts = fitProxy(hp, ctx.pos)
   if (hair) hair.renderOrder = 3
@@ -437,6 +440,80 @@ function addWear(ctx: Ctx, set: WearSet, sel: Selection, hairC: string) {
   if (brows) brows.renderOrder = 2
   const lashes = piece(sel.lashes, { tint: new THREE.Color('#141016'), tintK: 1, lumaOnly: true, alpha: true, doubleSided: true }, 0, 'only')
   if (lashes) lashes.renderOrder = 2
+}
+
+/** points on a hair mesh where its texture is solid (strands, not the clear card around them) */
+function opaqueHair(px: Proxy, at: Float32Array, tex: THREE.Texture | undefined) {
+  let alpha: ((u: number, v: number) => number) | null = null
+  try {
+    const img = tex?.image as CanvasImageSource | undefined
+    if (img && typeof document !== 'undefined') {
+      const N = 256
+      const cv = document.createElement('canvas')
+      cv.width = cv.height = N
+      const g = cv.getContext('2d', { willReadFrequently: true })
+      if (g) {
+        g.drawImage(img, 0, 0, N, N)
+        const d = g.getImageData(0, 0, N, N).data
+        alpha = (u, v) => d[(Math.min(N - 1, Math.max(0, Math.floor((tex!.flipY ? 1 - v : v) * N))) * N + Math.min(N - 1, Math.max(0, Math.floor(u * N)))) * 4 + 3] / 255
+      }
+    }
+  } catch {
+    alpha = null
+  }
+  const out: number[] = []
+  const B = [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]]
+  for (let t = 0; t < px.index.length; t += 3) {
+    const r = [px.index[t], px.index[t + 1], px.index[t + 2]]
+    for (const [a, b, c] of B) {
+      const u = px.uv[r[0] * 2] * a + px.uv[r[1] * 2] * b + px.uv[r[2] * 2] * c
+      const v = px.uv[r[0] * 2 + 1] * a + px.uv[r[1] * 2 + 1] * b + px.uv[r[2] * 2 + 1] * c
+      if (alpha && alpha(u, v) < 0.6) continue
+      for (let n = 0; n < 3; n++) out.push(at[px.vmap[r[0]] * 3 + n] * a + at[px.vmap[r[1]] * 3 + n] * b + at[px.vmap[r[2]] * 3 + n] * c)
+    }
+  }
+  return new Float32Array(out)
+}
+
+/**
+ * how much of each skin vertex a worn hair mesh covers: hair right above the skin along its normal
+ * (not hair hanging beside it). The skin there takes the hair colour, so partings and gaps
+ * between strand cards show hair roots instead of a bald scalp.
+ */
+function hairCover(ctx: Ctx, verts: ArrayLike<number>, hair: Float32Array) {
+  const { pos, nrm } = ctx
+  const C = 0.015
+  const grid = new Map<string, number[]>()
+  const key = (x: number, y: number, z: number) => `${Math.floor(x / C)},${Math.floor(y / C)},${Math.floor(z / C)}`
+  for (let i = 0; i < hair.length; i += 3) {
+    const k = key(hair[i], hair[i + 1], hair[i + 2])
+    const g = grid.get(k)
+    if (g) g.push(i)
+    else grid.set(k, [i])
+  }
+  const neck = ctx.joint('head').y - 0.02
+  const out = new Float32Array(verts.length)
+  for (let r = 0; r < verts.length; r++) {
+    const v = verts[r] * 3
+    const px = pos[v], py = pos[v + 1], pz = pos[v + 2]
+    if (py < neck) continue
+    const nx = nrm[v], ny = nrm[v + 1], nz = nrm[v + 2]
+    let best = 0
+    const cx = Math.floor(px / C), cy = Math.floor(py / C), cz = Math.floor(pz / C)
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+      const g = grid.get(`${cx + a},${cy + b},${cz + c}`)
+      if (!g) continue
+      for (const i of g) {
+        const dx = hair[i] - px, dy = hair[i + 1] - py, dz = hair[i + 2] - pz
+        const along = dx * nx + dy * ny + dz * nz
+        if (along < 0.0005 || along > 0.02) continue
+        const side = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - along * along))
+        best = Math.max(best, 1 - THREE.MathUtils.smoothstep(side, 0.003, 0.008))
+      }
+    }
+    out[r] = best
+  }
+  return out
 }
 
 /** rest-space waist height (between the pelvis and the lowest spine joints) */

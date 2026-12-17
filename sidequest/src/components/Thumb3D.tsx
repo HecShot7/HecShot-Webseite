@@ -1,0 +1,46 @@
+import { useEffect, useState } from 'react'
+import type { Look } from '../game/look'
+import type { AvatarConfig } from '../game/wardrobe'
+import type { ThumbView } from '../three/thumbs'
+import { AvatarArt } from './Avatar'
+
+let gl: boolean | undefined
+function webgl() {
+  if (gl === undefined) {
+    try {
+      const c = document.createElement('canvas')
+      gl = !!(c.getContext('webgl2') || c.getContext('webgl'))
+    } catch {
+      gl = false
+    }
+  }
+  return gl
+}
+
+/** a picker thumbnail of the real 3D character; the 2D portrait stands in until it is drawn */
+export function Thumb3D({ avatar, look, view, className = '' }: { avatar: AvatarConfig; look: Look; view: ThumbView; className?: string }) {
+  const key = JSON.stringify([avatar, look, view])
+  const [shot, setShot] = useState<{ key: string; url: string } | null>(null)
+  useEffect(() => {
+    if (typeof document === 'undefined' || !webgl()) return
+    let live = true
+    let release = () => {}
+    import('../three/thumbs').then(({ thumb }) => {
+      if (!live) return
+      const t = thumb(avatar, look, view)
+      release = t.release
+      t.url.then(
+        (url) => live && setShot({ key, url }),
+        () => undefined,
+      )
+    })
+    return () => {
+      live = false
+      release()
+    }
+    // the key covers avatar, look and view
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  if (shot) return <img src={shot.url} alt="" draggable={false} className={`object-cover ${className}`} />
+  return <AvatarArt config={avatar} view="face" className={className} />
+}

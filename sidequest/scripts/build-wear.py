@@ -145,13 +145,21 @@ def write(root, proxies, remap, out_dir):
             f.write(gzip.compress(struct.pack('<I', len(hj)) + hj + b''.join(chunks), 9, mtime=0))
         size = TEX_SIZE[kind]
         alpha = m.get('alpha') != 'opaque'
+        luma = None
+        if kind == 'hair' and m.get('diffuse'):
+            # mean linear luminance of the covered texels: hair is recoloured around it, strand by strand
+            im = np.asarray(Image.open(os.path.join(root, 'textures', m['diffuse'])).convert('RGBA').resize((256, 256))) / 255.0
+            lin = np.where(im[..., :3] <= 0.04045, im[..., :3] / 12.92, ((im[..., :3] + 0.055) / 1.055) ** 2.4)
+            y = lin @ np.array([0.299, 0.587, 0.114])
+            cov = im[..., 3] > 0.5
+            luma = round(float(y[cov].mean() if cov.any() else y.mean()), 4)
         cat['items'][pid] = {
             'kind': kind, 'z': px['zDepth'],
             'diffuse': tex(root, m.get('diffuse'), size, out, 'RGBA' if alpha else 'RGB', 86 if alpha else 82),
             'normal': tex(root, m.get('normal'), min(size, 1024), out, q=85) if kind in ('outfits', 'shoes', 'hats') else None,
             'dye': tex(root, m.get('dye'), size // 2, out, q=80),
             'alpha': m.get('alpha'), 'roughness': m.get('roughness'), 'doubleSided': bool(m.get('doubleSided')),
-            'color': m.get('color'), 'average': m.get('average'),
+            'color': m.get('color'), 'average': m.get('average'), 'luma': luma,
         }
     json.dump(cat, open(os.path.join(out, 'catalog.json'), 'w'), indent=1, sort_keys=True)
     # drop what is no longer used

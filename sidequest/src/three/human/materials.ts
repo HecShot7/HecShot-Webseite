@@ -110,13 +110,13 @@ export function skinMaterial(o: SkinOpts, cut: Record<string, THREE.IUniform> = 
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, cut, hair)
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 rest;\nattribute float lip;\nvarying vec3 vRest;\nvarying float vLip;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rest; vLip = lip;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 rest;\nattribute float lip;\nattribute float hcov;\nvarying vec3 vRest;\nvarying float vLip;\nvarying float vCov;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rest; vLip = lip; vCov = hcov;')
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-varying vec3 vRest; varying float vLip;
+varying vec3 vRest; varying float vLip; varying float vCov;
 uniform vec3 uEyeL, uEyeR, uLip, uBrow, uBeard, uMkC;
 uniform vec4 uBrowShape;
 uniform float uBeardStyle, uSex, uMk, uMark, uScalp, uDark, uTatOn, uTex, uNoCut, uScalpOn;
@@ -214,7 +214,10 @@ if (uNoCut < 0.5 && garment(vRest).x > 0.012) discard;`,
   // roots under the hair, stubble on shaved sides
   float hn = (sqNoise(p * 900.0) - 0.5) * 0.008;
   float roots = smoothstep(-0.003, 0.004, hairline(p) + hn) * max(paint, uScalpOn);
+
   col = mix(col, uBrow * 0.55, roots * 0.85 * (0.6 + bn * 0.5));
+  // under a worn hair mesh (coverage measured on the body): hair-dark scalp, no bald gaps
+  col = mix(col, uBrow * 0.45, smoothstep(0.35, 0.95, vCov) * 0.92);
   // shaved sides: dark natural stubble, whatever the dye on top
   float sideK = smoothstep(-0.012, 0.01, hairlineK(p, 0.0) + hn * 2.0);
   float dots = smoothstep(0.45, 0.75, sqNoise(p * 2600.0));
@@ -266,7 +269,7 @@ if (uNoCut < 0.5 && garment(vRest).x > 0.012) discard;`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
   }
-  mat.customProgramCacheKey = () => 'sq-skin-v2'
+  mat.customProgramCacheKey = () => 'sq-skin-v3'
   return mat
 }
 

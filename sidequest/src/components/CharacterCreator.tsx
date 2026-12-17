@@ -5,6 +5,8 @@ import { Icon } from './Icon'
 import { FATHERS, heritageSkin, MOTHERS, PARENTS, randomLook, SLIDERS, type Look } from '../game/look'
 import { canWear, FACE_SLOTS, isFree, ITEM, itemsFor, lockReason, randomAvatar, RARITY, SLOT_LABEL, type AvatarConfig, type Item, type Slot, type UnlockProgress } from '../game/wardrobe'
 import type { Focus } from '../three/Stage'
+import type { ThumbView } from '../three/thumbs'
+import { Thumb3D } from './Thumb3D'
 import { sfx } from '../lib/sfx'
 
 export { randomAvatar }
@@ -159,7 +161,7 @@ export function CharacterCreator({
                 <div className="label mb-2">{slot === 'skin' ? 'Hautton (feinjustieren)' : SLOT_LABEL[slot]}</div>
                 <div className="flex flex-wrap gap-2">
                   {list.map((i) => (
-                    <Option key={i.id} item={i} value={value} active={value[slot] === i.id} wearable={wearable(i)} owned={owned.has(i.id)} progress={progress} onPick={() => pick(i)} />
+                    <Option key={i.id} item={i} value={value} look={look} active={value[slot] === i.id} wearable={wearable(i)} owned={owned.has(i.id)} progress={progress} onPick={() => pick(i)} />
                   ))}
                 </div>
                 {hidden > 0 && (
@@ -254,7 +256,10 @@ function Range({ label, min, max, value, lo = -1, onChange }: { label: string; m
   )
 }
 
-function Option({ item, value, active, wearable, owned, progress, onPick }: { item: Item; value: AvatarConfig; active: boolean; wearable: boolean; owned: boolean; progress: UnlockProgress; onPick(): void }) {
+/** slots whose pieces the 3D character shows: their thumbnails are drawn from it */
+const THUMB3D: Partial<Record<Slot, ThumbView>> = { hair: 'hair', beard: 'face', head: 'hair', face: 'face', ear: 'ear', makeup: 'face', neck: 'chest', top: 'torso' }
+
+function Option({ item, value, look, active, wearable, owned, progress, onPick }: { item: Item; value: AvatarConfig; look: Look; active: boolean; wearable: boolean; owned: boolean; progress: UnlockProgress; onPick(): void }) {
   const lock = lockReason(item, progress)
   const badge = wearable ? null : lock ? (
     <span className="flex items-center gap-0.5">
@@ -281,10 +286,17 @@ function Option({ item, value, active, wearable, owned, progress, onPick }: { it
     )
   }
   const thumb = { ...value, [item.slot]: item.id }
+  // nothing hides what the tile shows: no hat over hair styles, no hat or long hair over earrings
+  if (item.slot === 'hair' || item.slot === 'ear') thumb.head = 'head-none'
+  if (item.slot === 'ear') thumb.hair = 'hair-buzz'
   return (
     <button onClick={onPick} aria-label={label} aria-pressed={active} className="flex w-[76px] flex-col items-center gap-1 text-center">
       <span className={`relative block h-[68px] w-[68px] overflow-hidden rounded-2xl bg-asphalt transition ${ring}`} style={rarity ? { boxShadow: `inset 0 0 0 1.5px ${rarity}` } : undefined}>
-        <AvatarArt config={thumb} view={FACE_SLOTS.includes(item.slot) ? 'face' : 'full'} className={`h-full w-full ${wearable ? '' : 'opacity-45 grayscale-[.4]'}`} />
+        {THUMB3D[item.slot] ? (
+          <Thumb3D avatar={thumb} look={look} view={THUMB3D[item.slot]!} className={`h-full w-full ${wearable ? '' : 'opacity-45 grayscale-[.4]'}`} />
+        ) : (
+          <AvatarArt config={thumb} view={FACE_SLOTS.includes(item.slot) ? 'face' : 'full'} className={`h-full w-full ${wearable ? '' : 'opacity-45 grayscale-[.4]'}`} />
+        )}
         {badge && <span className="absolute inset-x-0 bottom-0 flex justify-center bg-midnight/80 py-0.5 text-[10px] font-semibold text-gold">{badge}</span>}
         {owned && !active && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-success" aria-hidden />}
       </span>

@@ -19,6 +19,8 @@ export interface WearInfo {
   alpha: string | null
   roughness: number | null
   doubleSided: boolean
+  /** hair: mean linear luminance of its texture */
+  luma?: number | null
 }
 export const WEAR = catalog.items as unknown as Record<string, WearInfo>
 export const SKINS = catalog.skins as Record<string, { diffuse: string; average: string }>
@@ -201,6 +203,8 @@ export interface DyeOpts {
   doubleSided?: boolean
   /** colour from the texture's luminance only (brows, lashes) */
   lumaOnly?: boolean
+  /** keep the texture's own light and dark (hair strands): its mean luminance, recoloured to the tint */
+  detail?: number
 }
 
 /** material for a worn piece: its texture, optionally recoloured through the dye mask */
@@ -222,6 +226,7 @@ export function dyeMaterial(o: DyeOpts) {
     uTintK: { value: o.tint ? o.tintK ?? 1 : 0 },
     uSplit: { value: o.splitY ?? -10 },
     uLuma: { value: o.lumaOnly ? 1 : 0 },
+    uMean: { value: o.detail ? Math.max(0.002, o.detail) : 0 },
   }
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms)
@@ -229,7 +234,7 @@ export function dyeMaterial(o: DyeOpts) {
       .replace('#include <common>', '#include <common>\nattribute vec3 rest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rest;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform sampler2D uDye;\nuniform vec3 uTint;\nuniform float uTintK, uSplit, uLuma;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform sampler2D uDye;\nuniform vec3 uTint;\nuniform float uTintK, uSplit, uLuma, uMean;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -239,10 +244,15 @@ export function dyeMaterial(o: DyeOpts) {
   // dye masks are mid-grey: lift them so the tint reads at its own brightness
   vec3 dyed = uTint * clamp(g * 1.25, 0.0, 1.2);
   if (uLuma > 0.5) dyed = uTint * (0.55 + g * 0.6);
+  if (uMean > 0.0) {
+    // strand by strand: the texture's own light and dark around its mean, on the tint
+    float s = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)) / uMean;
+    dyed = uTint * clamp(0.25 + s * 0.75, 0.0, 2.5) + vec3(0.012) * clamp(s - 1.0, 0.0, 2.0);
+  }
   diffuseColor.rgb = mix(diffuseColor.rgb, dyed, k);
 }`,
       )
   }
-  mat.customProgramCacheKey = () => 'sq-dye-v1'
+  mat.customProgramCacheKey = () => 'sq-dye-v2'
   return mat
 }
