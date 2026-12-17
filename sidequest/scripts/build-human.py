@@ -14,6 +14,9 @@ import json, os, struct, sys
 import numpy as np
 
 DATA = sys.argv[1] if len(sys.argv) > 1 else 'makehuman/makehuman/data'
+# optional: the CC0 clothes, hair, shoes, brows, lashes and skin textures of the npm package ara3d-data
+# (MakeHuman system assets and community packs, all CC0; see its assets/LICENSE.txt)
+WEAR = sys.argv[2] if len(sys.argv) > 2 else None
 OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'three', 'human')
 os.makedirs(OUT, exist_ok=True)
 DM = 0.1  # MakeHuman units are decimetres
@@ -97,6 +100,17 @@ for groups in MESHES.values():
 for n in order:
     used.update(joints[bones[n]['head']])
     used.update(joints[bones[n]['tail']])
+if WEAR:
+    import importlib.util
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location('wear', os.path.join(os.path.dirname(__file__), 'build-wear.py'))
+    wear = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(wear)
+    proxies = wear.load(WEAR)
+    for px in proxies.values():
+        used.update(int(v) for v in px['refs'])
+        for sc in px['scale']:
+            used.update(sc[:2])
 used = sorted(used)
 remap = {v: i for i, v in enumerate(used)}
 N = len(used)
@@ -270,4 +284,6 @@ blob = struct.pack('<I', len(hj)) + hj + b''.join(chunks)
 with open(os.path.join(OUT, 'human.bin'), 'wb') as f:
     f.write(gzip.compress(blob, 9, mtime=0))
 size = os.path.getsize(os.path.join(OUT, 'human.bin'))
+if WEAR:
+    wear.write(WEAR, proxies, remap, OUT)
 print(f'verts {N}, bones {len(order)}, targets {len(TARGETS)}, {size / 1024:.0f} KiB')

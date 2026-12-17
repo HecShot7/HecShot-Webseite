@@ -13,6 +13,8 @@ import { addClothes, cutUniforms } from './clothes'
 import { addHair, hairlineFor } from './hair'
 import { hairlineUniforms } from './hairline'
 import { addAccessories } from './accessories'
+import { fitProxy, proxyNormals, proxySkin, dyeMaterial, SKINS, WEAR, type Proxy, type WearSet } from './wear'
+import type { Selection } from './outfit'
 
 export interface HumanRig {
   root: THREE.Group
@@ -41,6 +43,12 @@ export interface Ctx {
   track<T extends { dispose(): void }>(x: T): T
   /** builds a skinned mesh of a subset of packed vertices */
   skinned(mesh: MeshData, mat: THREE.Material, opts?: { offset?: (i: number) => number; tris?: Uint16Array | Uint32Array }): THREE.SkinnedMesh
+  /** builds a skinned mesh of a fitted proxy (clothes, hair, brows…) */
+  proxy(px: Proxy, mat: THREE.Material, push?: number): THREE.SkinnedMesh
+  /** real meshes worn, when loaded */
+  sel?: Selection
+  /** fitted hair mesh points (rest pose), for hats */
+  hairPts?: Float32Array
   avatar: AvatarConfig
   look: Look
   sex: number
@@ -88,7 +96,7 @@ const EXPR: Record<string, { lid: [number, number]; smile: [number, number]; low
   'eyes-neon': { lid: [0.18, 0.18], smile: [0.2, 0.2] },
 }
 
-export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look): HumanRig {
+export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look, wear?: { set: WearSet; sel: Selection }): HumanRig {
   const disposables: { dispose(): void }[] = []
   const track = <T extends { dispose(): void }>(x: T) => (disposables.push(x), x)
   const shape = shapeWeights(avatar, look)
@@ -168,8 +176,45 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look): H
     return mesh
   }
 
+  const proxy: Ctx['proxy'] = (px, mat, push = 0) => {
+    const P = fitProxy(px, pos)
+    const R = fitProxy(px, data.base)
+    const PN = proxyNormals(px, P)
+    const { SI, SW } = proxySkin(px, data.skinIndex, data.skinWeight)
+    const nv = px.vmap.length
+    const pp = new Float32Array(nv * 3), nn = new Float32Array(nv * 3), rr = new Float32Array(nv * 3)
+    const si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4)
+    for (let i = 0; i < nv; i++) {
+      const v = px.vmap[i]
+      for (let c = 0; c < 3; c++) {
+        nn[i * 3 + c] = PN[v * 3 + c]
+        pp[i * 3 + c] = P[v * 3 + c] + PN[v * 3 + c] * push
+        rr[i * 3 + c] = R[v * 3 + c]
+      }
+      for (let k = 0; k < 4; k++) {
+        si[i * 4 + k] = SI[v * 4 + k]
+        sw[i * 4 + k] = SW[v * 4 + k]
+      }
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(pp, 3))
+    g.setAttribute('normal', new THREE.BufferAttribute(nn, 3))
+    g.setAttribute('uv', new THREE.BufferAttribute(px.uv, 2))
+    g.setAttribute('rest', new THREE.BufferAttribute(rr, 3))
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4))
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4))
+    g.setIndex(new THREE.BufferAttribute(px.index, 1))
+    if ((mat as THREE.MeshStandardMaterial).normalMap) g.computeTangents()
+    track(g)
+    const mesh = new THREE.SkinnedMesh(g, mat)
+    mesh.frustumCulled = false
+    mesh.bind(skeleton, new THREE.Matrix4())
+    root.add(mesh)
+    return mesh
+  }
+
   const ctx: Ctx = {
-    data, pos, nrm, bones, boneByName, skeleton, root, track, skinned, avatar, look, sex: shape.sex,
+    data, pos, nrm, bones, boneByName, skeleton, root, track, skinned, proxy, avatar, look, sex: shape.sex, sel: wear?.sel,
     joint: (name) => heads[byName.get(name)!].clone(),
     restJoint: (name) => mean(data.bones[byName.get(name)!].head, data.base),
     cut: {},
@@ -198,6 +243,25 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look): H
     armS: ctx.restJoint('upperarm01.L'),
     armW: ctx.restJoint('wrist.L'),
   }
+  if (wear) {
+    const sk = SKINS[wear.sel.skin]
+    so.map = wear.set.tex.get(sk.diffuse)
+    // the palette is made for flat 2D art: under lights and filmic tone mapping it needs more colour
+    const hsl = { h: 0, s: 0, l: 0 }
+    new THREE.Color(wear.sel.skinColor).getHSL(hsl)
+    const want = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.35), hsl.l * 0.94)
+    const avg = new THREE.Color(sk.average)
+    // tint the photo towards the chosen tone; never brighter than the photo itself (that washes it out)
+    const r = new THREE.Vector3(want.r / avg.r, want.g / avg.g, want.b / avg.b)
+    const lum = r.x * 0.2126 + r.y * 0.7152 + r.z * 0.0722
+    if (lum > 0.92) r.multiplyScalar(0.92 / lum)
+    so.mapTint = wear.sel.skinTint
+      ? new THREE.Color(...wear.sel.skinTint)
+      : new THREE.Color(THREE.MathUtils.clamp(r.x, 0.2, 1.15), THREE.MathUtils.clamp(r.y, 0.2, 1.15), THREE.MathUtils.clamp(r.z, 0.2, 1.15))
+    so.noBrows = true
+    so.noCut = true
+    so.scalp = !wear.sel.hair && avatar.hair !== 'hair-none'
+  }
   if (avatar.tattoo && avatar.tattoo !== 'tat-none') {
     const tex = track(new THREE.CanvasTexture(paintArm(null, avatar.tattoo, it(avatar.tattoo).c)))
     tex.colorSpace = THREE.SRGBColorSpace
@@ -206,7 +270,22 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look): H
   }
   const skinMat = track(skinMaterial(so, ctx.cut, hairlineUniforms(hairlineFor(ctx, avatar.hair))))
   // lip mask as a vertex attribute
-  const bodyMesh = skinned(body, skinMat)
+  // body faces under worn clothes are hidden (MakeHuman's delete lists), so nothing pokes through
+  let bodyTris: Uint16Array | undefined
+  if (wear) {
+    const hide = new Uint8Array(data.n)
+    for (const id of [wear.sel.outfit, wear.sel.shoes, wear.sel.hat]) {
+      const px = id && wear.set.proxies.get(id)
+      if (px) for (const v of px.del) hide[v] = 1
+    }
+    const keep: number[] = []
+    for (let i = 0; i < body.index.length; i += 3) {
+      const a = body.vert[body.index[i]], b = body.vert[body.index[i + 1]], c = body.vert[body.index[i + 2]]
+      if (!(hide[a] && hide[b] && hide[c])) keep.push(body.index[i], body.index[i + 1], body.index[i + 2])
+    }
+    bodyTris = new Uint16Array(keep)
+  }
+  const bodyMesh = skinned(body, skinMat, { tris: bodyTris })
   const lip = new Float32Array(body.vert.length)
   for (let i = 0; i < lip.length; i++) lip[i] = data.lip[body.vert[i]] / 255
   bodyMesh.geometry.setAttribute('lip', new THREE.BufferAttribute(lip, 1))
@@ -232,13 +311,18 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look): H
     eye.rotation.y = (s === 'L' ? 1 : -1) * 0.06
     bone.add(eye)
   }
-  skinned(data.meshes.lashesUp, track(lashMaterial(so.eyeL, so.eyeR, 1))).renderOrder = 2
-  skinned(data.meshes.lashesLow, track(lashMaterial(so.eyeL, so.eyeR, 0.45))).renderOrder = 2
+  if (!wear) {
+    skinned(data.meshes.lashesUp, track(lashMaterial(so.eyeL, so.eyeR, 1))).renderOrder = 2
+    skinned(data.meshes.lashesLow, track(lashMaterial(so.eyeL, so.eyeR, 0.45))).renderOrder = 2
+  }
 
   // ---------------------------------------------------------------- outfit, hair, accessories
-  addClothes(ctx)
-  addHair(ctx)
-  addAccessories(ctx)
+  if (wear) addWear(ctx, wear.set, wear.sel, hairC)
+  else {
+    addClothes(ctx)
+    addHair(ctx)
+  }
+  addAccessories(wear?.sel.hat ? { ...ctx, avatar: { ...avatar, head: 'head-none' } } : ctx)
 
   // ---------------------------------------------------------------- pose + expression
   const expr = EXPR[avatar.eyes] ?? EXPR['eyes-classic']
@@ -307,4 +391,55 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look): H
       skeleton.dispose()
     },
   }
+}
+
+/** the real meshes: outfit, shoes, hat, hair, brows, lashes */
+function addWear(ctx: Ctx, set: WearSet, sel: Selection, hairC: string) {
+  const tex = (n: string | null) => (n ? set.tex.get(n) ?? null : null)
+  const piece = (id: string | undefined, o: Partial<Parameters<typeof dyeMaterial>[0]> = {}, push = 0, soft: 'none' | 'edge' | 'only' = 'none') => {
+    const px = id && set.proxies.get(id)
+    if (!id || !px) return
+    const w = WEAR[id]
+    const mat = ctx.track(dyeMaterial({
+      map: tex(w.diffuse), dye: tex(w.dye), normal: tex(w.normal), roughness: w.roughness ?? 0.8,
+      alpha: w.alpha !== 'opaque', doubleSided: w.doubleSided, ...o,
+    }))
+    const mesh = ctx.proxy(px, mat, push)
+    mesh.name = id
+    // soft strands: a blended pass draws the see-through ends the alpha test cut away
+    if (soft !== 'none') {
+      const blend = ctx.track(mat.clone())
+      blend.onBeforeCompile = mat.onBeforeCompile
+      blend.customProgramCacheKey = mat.customProgramCacheKey
+      blend.alphaTest = 0.02
+      blend.transparent = true
+      blend.depthWrite = false
+      const m2 = new THREE.SkinnedMesh(mesh.geometry, blend)
+      m2.frustumCulled = false
+      m2.bind(ctx.skeleton, new THREE.Matrix4())
+      ctx.root.add(m2)
+      if (soft === 'only') mesh.visible = false
+      return m2
+    }
+    return mesh
+  }
+  const waist = ctx.data.base ? restWaist(ctx) : 0
+  const t = sel.outfitTint
+  piece(sel.outfit, t ? { tint: new THREE.Color(t.color), tintK: t.k, splitY: t.upper ? waist : undefined } : {})
+  piece(sel.shoes)
+  piece(sel.hat, sel.hatTint ? { tint: new THREE.Color(sel.hatTint), tintK: 0.85 } : {})
+  const hc = new THREE.Color(hairC)
+  const hair = piece(sel.hair, { tint: hc, tintK: 1 }, 0, 'edge')
+  const hp = sel.hair && set.proxies.get(sel.hair)
+  if (hp) ctx.hairPts = fitProxy(hp, ctx.pos)
+  if (hair) hair.renderOrder = 3
+  const brows = piece(sel.brows, { tint: hc.clone().multiplyScalar(0.8), tintK: 1, lumaOnly: true, alpha: true, doubleSided: true }, 0, 'only')
+  if (brows) brows.renderOrder = 2
+  const lashes = piece(sel.lashes, { tint: new THREE.Color('#141016'), tintK: 1, lumaOnly: true, alpha: true, doubleSided: true }, 0, 'only')
+  if (lashes) lashes.renderOrder = 2
+}
+
+/** rest-space waist height (between the pelvis and the lowest spine joints) */
+function restWaist(ctx: Ctx) {
+  return (ctx.restJoint('spine05').y * 0.35 + ctx.restJoint('spine04').y * 0.65)
 }

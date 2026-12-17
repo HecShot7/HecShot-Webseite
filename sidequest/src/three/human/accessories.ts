@@ -26,7 +26,7 @@ interface Head {
 }
 
 /** spherical depth map of the head around the skull centre */
-function measureHead(ctx: Ctx, padAt: (v: number) => number, earsCovered = false): Head {
+function measureHead(ctx: Ctx, padAt: (v: number) => number, earsCovered = false, extra?: Float32Array): Head {
   const { pos, data } = ctx
   const H = ctx.joint('head')
   const eyeL = ctx.joint('eye.L'), eyeR = ctx.joint('eye.R')
@@ -73,6 +73,19 @@ function measureHead(ctx: Ctx, padAt: (v: number) => number, earsCovered = false
     const pad = !isEar ? padAt(v) : 0
     const [t, p] = bin(d)
     map[t * NP + p] = Math.max(map[t * NP + p], isEar ? r * 0.85 : r + pad)
+  }
+  // real hair: a hat presses it flat, so it lifts the hat by a little more than half its height
+  if (extra) {
+    const h = new THREE.Vector3()
+    for (let i = 0; i < extra.length; i += 3) {
+      if (extra[i + 1] < eyeY - 0.01) continue
+      h.set(extra[i], extra[i + 1], extra[i + 2]).sub(c)
+      const r = h.length()
+      h.divideScalar(r)
+      const [t, p] = bin(h)
+      const under = map[t * NP + p]
+      map[t * NP + p] = Math.max(under, under ? under + (r - under) * 0.55 : r * 0.95)
+    }
   }
   const at = (m: Float32Array, t: number, p: number) => m[Math.max(0, Math.min(NT - 1, t)) * NP + (((p % NP) + NP) % NP)]
   // fill holes and widen by one cell, then blur (never shrinking much) so hats come out smooth
@@ -240,7 +253,7 @@ export function addAccessories(ctx: Ctx) {
     const behind = curtain ? Math.min(1, Math.max(0, (0.09 - B[v * 3 + 2]) / 0.04)) * 0.02 : 0
     return 0.003 + Math.min(0.03, shell + behind)
   }
-  const h = measureHead(ctx, padAt, curtain)
+  const h = ctx.sel ? measureHead(ctx, () => 0.003, !!ctx.hairPts && ctx.sel.hair !== undefined && /long|bob|braid|ponytail|culturalibre_hair_01/.test(ctx.sel.hair), ctx.hairPts) : measureHead(ctx, padAt, curtain)
 
   // ---------------------------------------------------------------- head
   if (hatOn) {

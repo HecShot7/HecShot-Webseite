@@ -67,7 +67,7 @@ function unplane(bytes: Uint8Array, count: number, step: number) {
   return out
 }
 
-async function inflate(res: Response): Promise<ArrayBuffer> {
+export async function inflate(res: Response): Promise<ArrayBuffer> {
   let raw = await res.arrayBuffer()
   let b = new Uint8Array(raw)
   // the test-link host serves no binary files: there the gzip ships as base64 text ("H4sI" = gzip magic)
@@ -81,10 +81,12 @@ async function inflate(res: Response): Promise<ArrayBuffer> {
   return new Response(stream).arrayBuffer()
 }
 
+/** the test-link host serves no .bin files: its build ships them as base64 .txt (see inflate) */
+export const packedUrl = (u: string) => (import.meta.env.VITE_BUNDLED_MAP === '1' ? u.replace(/\.bin$/, '.txt') : u)
+
 let cache: Promise<HumanData> | null = null
 export function loadHuman(): Promise<HumanData> {
-  const src = import.meta.env.VITE_BUNDLED_MAP === '1' ? url.replace(/\.bin$/, '.txt') : url
-  cache ??= fetch(src)
+  cache ??= fetch(packedUrl(url))
     .then((r) => {
       if (!r.ok) throw new Error('human.bin ' + r.status)
       return inflate(r)

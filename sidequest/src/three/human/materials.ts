@@ -35,6 +35,15 @@ export interface SkinOpts {
   /** rest-space left shoulder and wrist joints */
   armS?: THREE.Vector3
   armW?: THREE.Vector3
+  /** photo skin texture (MakeHuman CC0) and the tint that brings it to the chosen tone */
+  map?: THREE.Texture
+  mapTint?: THREE.Color
+  /** brows come as their own mesh: the shader draws none */
+  noBrows?: boolean
+  /** clothes are real meshes that hide the body under them: no garment cut */
+  noCut?: boolean
+  /** no hair mesh (buzz cut): the shader draws the shaved hair */
+  scalp?: boolean
 }
 
 const BROWS: Record<string, [number, number, number, number]> = {
@@ -64,12 +73,14 @@ export function skinMaterial(o: SkinOpts, cut: Record<string, THREE.IUniform> = 
   const dark = 1 - hsl.l // 0 light … 1 dark
   const lipC = base.clone().lerp(lin('#9E4352'), 0.32 - dark * 0.12).multiplyScalar(0.86 - dark * 0.08)
   const mat = new THREE.MeshPhysicalMaterial({
-    color: base,
+    color: o.map ? o.mapTint ?? new THREE.Color(1, 1, 1) : base,
+    map: o.map ?? null,
     roughness: 0.55,
     metalness: 0,
-    sheen: 0.35,
+    // velvet rim of skin; with a photo texture it must stay faint or it veils the tone
+    sheen: o.map ? 0.12 : 0.35,
     sheenRoughness: 0.75,
-    sheenColor: base.clone().lerp(lin('#FFD9C4'), 0.4),
+    sheenColor: o.map ? base.clone().multiplyScalar(0.5) : base.clone().lerp(lin('#FFD9C4'), 0.4),
     clearcoat: 0.06,
     clearcoatRoughness: 0.45,
   })
@@ -79,7 +90,10 @@ export function skinMaterial(o: SkinOpts, cut: Record<string, THREE.IUniform> = 
     uEyeR: { value: o.eyeR },
     uLip: { value: lipC },
     uBrow: { value: lin(o.browColor).multiplyScalar(0.85) },
-    uBrowShape: { value: new THREE.Vector4(bt, ba, bd, bs) },
+    uBrowShape: { value: new THREE.Vector4(bt, ba, o.noBrows ? 0 : bd, bs) },
+    uTex: { value: o.map ? 1 : 0 },
+    uNoCut: { value: o.noCut ? 1 : 0 },
+    uScalpOn: { value: o.scalp ? 1 : 0 },
     uBeard: { value: lin(o.beardColor) },
     uBeardStyle: { value: BEARD[o.beard] ?? 0 },
     uSex: { value: o.sex },
@@ -105,7 +119,7 @@ export function skinMaterial(o: SkinOpts, cut: Record<string, THREE.IUniform> = 
 varying vec3 vRest; varying float vLip;
 uniform vec3 uEyeL, uEyeR, uLip, uBrow, uBeard, uMkC;
 uniform vec4 uBrowShape;
-uniform float uBeardStyle, uSex, uMk, uMark, uScalp, uDark, uTatOn;
+uniform float uBeardStyle, uSex, uMk, uMark, uScalp, uDark, uTatOn, uTex, uNoCut, uScalpOn;
 uniform sampler2D uTat;
 uniform vec3 uArmS, uArmW;
 float gRough = 0.55;
@@ -129,7 +143,7 @@ vec2 browField(vec3 p, vec3 eye, float side){
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-if (garment(vRest).x > 0.012) discard;`,
+if (uNoCut < 0.5 && garment(vRest).x > 0.012) discard;`,
       )
       .replace(
         '#include <color_fragment>',
@@ -144,16 +158,18 @@ if (garment(vRest).x > 0.012) discard;`,
   // skin tone variation: warm cheeks, nose and ears, cooler jaw, pores
   float n = sqFbm(p * 900.0);
   vec3 col = diffuseColor.rgb;
-  col *= 0.94 + n * 0.1;
+  // a photo texture already has pores, flushes and lips: the painted ones only without it
+  float paint = 1.0 - uTex;
+  col *= mix(1.0, 0.94 + n * 0.1, paint);
   vec2 cheek = vec2(abs(p.x) - abs(eye.x) - 0.006, p.y - (eye.y - 0.03));
   float cheekM = exp(-dot(cheek, cheek) / 0.00022) * front;
   float noseM = exp(-(p.x * p.x) / 0.00008 - pow(p.y - (eye.y - 0.03), 2.0) / 0.0004) * smoothstep(eye.z, eye.z + 0.02, p.z);
   float earM = smoothstep(abs(eye.x) + 0.045, abs(eye.x) + 0.06, abs(p.x)) * step(headY - 0.05, p.y) * step(p.y, headY + 0.03);
-  col = mix(col, col * vec3(1.06, 0.86, 0.84), (cheekM * 0.35 + noseM * 0.3 + earM * 0.3) * (1.0 - uDark * 0.6));
+  col = mix(col, col * vec3(1.06, 0.86, 0.84), (cheekM * 0.35 + noseM * 0.3 + earM * 0.3) * (1.0 - uDark * 0.6) * paint);
   // around the eyes slightly darker
   vec2 eo = vec2(p.x - eye.x, (p.y - eye.y) * 1.5);
   float orbit = exp(-dot(eo, eo) / 0.0003) * front;
-  col *= 1.0 - orbit * 0.12;
+  col *= 1.0 - orbit * 0.12 * paint;
 
   // lips
   float lipM = smoothstep(0.28, 0.62, vLip);
@@ -161,7 +177,8 @@ if (garment(vRest).x > 0.012) discard;`,
   if (uMk == 4.0) lipC = uMkC * 0.85;
   if (uMk == 6.0) lipC = vec3(0.30, 0.04, 0.12);
   if (uMk == 7.0) lipC = vec3(0.75, 0.75, 0.82);
-  col = mix(col, lipC, lipM * 0.88);
+  float lipK = uTex > 0.5 ? (uMk == 4.0 || uMk == 6.0 || uMk == 7.0 ? 0.8 : 0.0) : 0.88;
+  col = mix(col, lipC, lipM * lipK);
   gRough = mix(0.55, uMk == 7.0 ? 0.15 : 0.38, lipM);
 
   // brows
@@ -196,12 +213,12 @@ if (garment(vRest).x > 0.012) discard;`,
 
   // roots under the hair, stubble on shaved sides
   float hn = (sqNoise(p * 900.0) - 0.5) * 0.008;
-  float roots = smoothstep(-0.003, 0.004, hairline(p) + hn);
+  float roots = smoothstep(-0.003, 0.004, hairline(p) + hn) * max(paint, uScalpOn);
   col = mix(col, uBrow * 0.55, roots * 0.85 * (0.6 + bn * 0.5));
   // shaved sides: dark natural stubble, whatever the dye on top
   float sideK = smoothstep(-0.012, 0.01, hairlineK(p, 0.0) + hn * 2.0);
   float dots = smoothstep(0.45, 0.75, sqNoise(p * 2600.0));
-  col = mix(col, col * vec3(0.6, 0.58, 0.58), max(sideK - roots, 0.0) * (uHL2.y > 0.5 && uHL2.y < 2.5 ? 1.0 : 0.0) * (0.18 + dots * 0.4));
+  col = mix(col, col * vec3(0.6, 0.58, 0.58), max(sideK - roots, 0.0) * max(paint, uScalpOn) * (uHL2.y > 0.5 && uHL2.y < 2.5 ? 1.0 : 0.0) * (0.18 + dots * 0.4));
 
   // make-up
   vec2 ed = vec2((p.x - eye.x) * side, p.y - eye.y);
@@ -249,7 +266,7 @@ if (garment(vRest).x > 0.012) discard;`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
   }
-  mat.customProgramCacheKey = () => 'sq-skin-v1'
+  mat.customProgramCacheKey = () => 'sq-skin-v2'
   return mat
 }
 

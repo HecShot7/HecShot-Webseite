@@ -3,10 +3,15 @@ import * as THREE from 'three'
 import { AvatarArt } from '../components/Avatar'
 import { RIM, Scene } from '../components/avatar/scene'
 import type { Look } from '../game/look'
+import { sexOf } from './human/weights'
 import { ITEM, type AvatarConfig } from '../game/wardrobe'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { loadHuman, type HumanData } from './human/data'
 import { buildHuman, type HumanRig } from './human/build'
+import { loadWear, type WearSet } from './human/wear'
+import { selectWear, wearIds, type Selection } from './human/outfit'
+
+type Wear = { set: WearSet; sel: Selection }
 
 export type Focus = 'body' | 'face' | 'torso'
 
@@ -34,7 +39,7 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
   const uid = useId().replace(/:/g, '')
   const [failed, setFailed] = useState(() => typeof document === 'undefined' || !webglOk())
   const [data, setData] = useState<HumanData | null>(null)
-  const api = useRef<{ setRig(d: HumanData, a: AvatarConfig, l: Look): void; setFocus(f: Focus): void; setRim(c: string): void } | null>(null)
+  const api = useRef<{ setRig(d: HumanData, a: AvatarConfig, l: Look, w?: Wear): void; setFocus(f: Focus): void; setRim(c: string): void } | null>(null)
 
   // renderer lifecycle
   useEffect(() => {
@@ -61,15 +66,16 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     pmrem.dispose()
     scene.environment = env
-    scene.environmentIntensity = 0.45
-    scene.add(new THREE.HemisphereLight('#FFF4F2', '#463A66', 0.9))
-    const key = new THREE.DirectionalLight('#FFE2CC', 2.4)
-    key.position.set(1.5, 2.5, 3)
+    scene.environmentIntensity = 0.35
+    scene.add(new THREE.HemisphereLight('#FFF4F2', '#463A66', 0.5))
+    // key from the side and above: the face gets form instead of a flat front light
+    const key = new THREE.DirectionalLight('#FFE2CC', 2.8)
+    key.position.set(2.4, 2.4, 2.2)
     scene.add(key)
     const rim = new THREE.DirectionalLight('#A18AFF', 2.0)
     rim.position.set(-2.5, 1.8, -2)
     scene.add(rim)
-    const fill = new THREE.DirectionalLight('#F498C3', 0.5)
+    const fill = new THREE.DirectionalLight('#F498C3', 0.35)
     fill.position.set(-2, 0.5, 2)
     scene.add(fill)
 
@@ -113,8 +119,8 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
 
     const frame = () => {
       if (focus === 'face') {
-        want.target.set(0, headY - 0.06, 0)
-        want.dist = 1.75
+        want.target.set(0, headY - 0.07, 0)
+        want.dist = 1.3
       } else if (focus === 'torso') {
         want.target.set(0, headY - 0.3, 0)
         want.dist = 2.1
@@ -125,8 +131,8 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
     }
 
     api.current = {
-      setRig(d, a, l) {
-        const next = buildHuman(d, a, l)
+      setRig(d, a, l, w) {
+        const next = buildHuman(d, a, l, w)
         if (rig) {
           turntable.remove(rig.root)
           rig.dispose()
@@ -273,15 +279,32 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
   // rebuild when the character changes (coalesced to one per frame while dragging sliders)
   useEffect(() => {
     if (failed || !data) return
-    const id = requestAnimationFrame(() => {
-      try {
-        api.current?.setRig(data, avatar, look)
-      } catch (e) {
+    let live = true
+    let id = 0
+    const build = (w?: Wear) => {
+      id = requestAnimationFrame(() => {
+        if (!live) return
+        try {
+          api.current?.setRig(data, avatar, look, w)
+        } catch (e) {
+          console.error(e)
+          setFailed(true)
+        }
+      })
+    }
+    // clothes, hair and skin textures load per piece (cached); without them the body still shows
+    const sel = selectWear(avatar, sexOf(look))
+    loadWear(wearIds(sel), sel.skin).then(
+      (set) => live && build({ set, sel }),
+      (e) => {
         console.error(e)
-        setFailed(true)
-      }
-    })
-    return () => cancelAnimationFrame(id)
+        if (live) build()
+      },
+    )
+    return () => {
+      live = false
+      cancelAnimationFrame(id)
+    }
   }, [avatar, look, failed, data])
   useEffect(() => api.current?.setFocus(focus), [focus, failed])
   useEffect(() => api.current?.setRim(RIM[avatar.scene] ?? '#F498C3'), [avatar.scene, failed])

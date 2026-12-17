@@ -10,7 +10,10 @@ function serviceWorker(): Plugin {
     apply: 'build',
     generateBundle(_, bundle) {
       const assets = Object.keys(bundle).filter(
-        (f) => !f.endsWith('.map') && !f.endsWith('.woff') && !/(cyrillic|greek|vietnamese)/.test(f),
+        (f) =>
+          !f.endsWith('.map') && !f.endsWith('.woff') && !/(cyrillic|greek|vietnamese)/.test(f) &&
+          // clothes, hair and skin textures load when a character wears them (then cached at runtime)
+          !f.endsWith('.webp') && !(f.endsWith('.bin') && !f.includes('/human-')),
       )
       const version = Date.now().toString(36)
       const tpl = readFileSync(new URL('./src/sw-template.js', import.meta.url), 'utf8')
