@@ -49,6 +49,8 @@ export interface Ctx {
   sel?: Selection
   /** fitted hair mesh points (rest pose), for hats */
   hairPts?: Float32Array
+  /** the worn hair mesh's geometry (bind pose), so hats can press the hair under them flat */
+  hairGeo?: THREE.BufferGeometry
   avatar: AvatarConfig
   look: Look
   sex: number
@@ -447,10 +449,18 @@ function addWear(ctx: Ctx, set: WearSet, sel: Selection, hairC: string) {
   piece(sel.shoes)
   piece(sel.hat, sel.hatTint ? { tint: new THREE.Color(sel.hatTint), tintK: 0.85 } : {})
   const hc = new THREE.Color(hairC)
-  const hair = piece(sel.hair, { tint: hc, tintK: 1, roughness: 0.5, detail: (sel.hair && WEAR[sel.hair]?.luma) || undefined, clip: sel.hairClip }, 0, 'edge')
+  // strands flow out from the crown: a little behind the top of the skull
+  let topY = -1
+  for (const v of ctx.data.meshes.body.vert) if (Math.abs(ctx.data.base[v * 3]) < 0.02) topY = Math.max(topY, ctx.data.base[v * 3 + 1])
+  const hj = ctx.restJoint('head')
+  const crown = new THREE.Vector3(0, topY + 0.01, hj.z - 0.02)
+  const hair = piece(sel.hair, { tint: hc, tintK: 1, roughness: 0.78, detail: (sel.hair && WEAR[sel.hair]?.luma) || undefined, clip: sel.hairClip, crown }, 0, 'edge')
   const hp = sel.hair && set.proxies.get(sel.hair)
   if (hp) ctx.hairPts = fitProxy(hp, ctx.pos)
-  if (hair) hair.renderOrder = 3
+  if (hair) {
+    hair.renderOrder = 3
+    ctx.hairGeo = hair.geometry
+  }
   const brows = piece(sel.brows, { tint: hc.clone().multiplyScalar(0.8), tintK: 1, lumaOnly: true, alpha: true, doubleSided: true }, 0, 'only')
   if (brows) brows.renderOrder = 2
   const lashes = piece(sel.lashes, { tint: new THREE.Color('#141016'), tintK: 1, lumaOnly: true, alpha: true, doubleSided: true, fadeBelow: ctx.restJoint('eye.L').y }, 0, 'only')

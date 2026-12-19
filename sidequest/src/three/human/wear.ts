@@ -212,6 +212,8 @@ export interface DyeOpts {
   fadeBelow?: number
   /** cut a style down (rest space): keep only a strip |x| < halfX (mohawk), only above minY (fade) */
   clip?: { halfX?: number; minY?: number }
+  /** hair: strands flow out from this rest-space crown point; lit with a strand highlight, not a plastic sheen */
+  crown?: THREE.Vector3
 }
 
 /** material for a worn piece: its texture, optionally recoloured through the dye mask */
@@ -236,6 +238,8 @@ export function dyeMaterial(o: DyeOpts) {
     uFade: { value: o.fadeBelow ?? -10 },
     uClip: { value: new THREE.Vector2(o.clip?.halfX ?? 10, o.clip?.minY ?? -10) },
     uMean: { value: o.detail ? Math.max(0.002, o.detail) : 0 },
+    uCrown: { value: o.crown ?? new THREE.Vector3() },
+    uStrand: { value: o.crown ? 1 : 0 },
   }
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms)
@@ -243,7 +247,7 @@ export function dyeMaterial(o: DyeOpts) {
       .replace('#include <common>', '#include <common>\nattribute vec3 rest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rest;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform sampler2D uDye;\nuniform vec3 uTint;\nuniform float uTintK, uSplit, uLuma, uMean, uFade;\nuniform vec2 uClip;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform sampler2D uDye;\nuniform vec3 uTint;\nuniform float uTintK, uSplit, uLuma, uMean, uFade, uStrand;\nuniform vec2 uClip;\nuniform vec3 uCrown;\nfloat gS = 1.0;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -257,13 +261,33 @@ if (abs(vRest.x) > uClip.x || vRest.y < uClip.y) discard;
   if (uMean > 0.0) {
     // strand by strand: the texture's own light and dark around its mean, on the tint
     float s = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)) / uMean;
+    gS = s;
     dyed = uTint * clamp(0.25 + s * 0.75, 0.0, 2.5) + vec3(0.012) * clamp(s - 1.0, 0.0, 2.0);
   }
   diffuseColor.rgb = mix(diffuseColor.rgb, dyed, k);
   if (uFade > -5.0) diffuseColor.a *= mix(0.4, 1.0, smoothstep(uFade - 0.004, uFade + 0.001, vRest.y));
 }`,
       )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+if (uStrand > 0.5) {
+  // two shifted strand lobes (Kajiya-Kay): a narrow pale one and a wide one in the hair's own colour,
+  // running across the strands, broken up by the strands' own light and dark
+  vec3 Nn = normalize(normal);
+  vec3 V = normalize(vViewPosition);
+  vec3 D = (viewMatrix * vec4(vRest - uCrown, 0.0)).xyz;
+  vec3 T = normalize(D - Nn * dot(D, Nn) + vec3(0.0, -1e-4, 0.0));
+  vec3 L = normalize(vec3(0.45, 0.7, 0.55));
+  vec3 H = normalize(L + V);
+  float t1 = dot(normalize(T + Nn * 0.1), H), t2 = dot(normalize(T - Nn * 0.15), H);
+  float s1 = pow(sqrt(max(0.0, 1.0 - t1 * t1)), 90.0), s2 = pow(sqrt(max(0.0, 1.0 - t2 * t2)), 22.0);
+  float lit = clamp(dot(Nn, L) * 0.5 + 0.5, 0.0, 1.0);
+  float brk = clamp(0.35 + gS * 0.65, 0.0, 1.8);
+  reflectedLight.directSpecular += (vec3(0.07) * s1 + diffuseColor.rgb * 0.5 * s2) * lit * brk;
+}`,
+      )
   }
-  mat.customProgramCacheKey = () => 'sq-dye-v4'
+  mat.customProgramCacheKey = () => 'sq-dye-v5'
   return mat
 }

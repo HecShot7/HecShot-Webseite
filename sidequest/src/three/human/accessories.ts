@@ -236,6 +236,86 @@ function knitTexture(ribs: number) {
   return t
 }
 
+/** six-panel cap fabric: stitched seams and a faint twill */
+function panelTexture() {
+  const W = 256, cv = document.createElement('canvas')
+  cv.width = W
+  cv.height = 64
+  const g = cv.getContext('2d')!
+  g.fillStyle = '#ffffff'
+  g.fillRect(0, 0, W, 64)
+  for (let y = 0; y < 64; y += 2) {
+    g.fillStyle = `rgba(0,0,0,${y % 4 ? 0.025 : 0.012})`
+    g.fillRect(0, y, W, 1)
+  }
+  for (let k = 0; k < 6; k++) {
+    const x = ((k + 0.5) / 6) * W
+    g.fillStyle = 'rgba(0,0,0,0.28)'
+    g.fillRect(x - 1, 0, 2, 64)
+    g.fillStyle = 'rgba(255,255,255,0.25)'
+    for (let y = 1; y < 64; y += 3) {
+      g.fillRect(x - 3, y, 1, 1.5)
+      g.fillRect(x + 2, y, 1, 1.5)
+    }
+  }
+  // eyelets near the top of each panel
+  for (let k = 0; k < 6; k++) {
+    g.fillStyle = 'rgba(0,0,0,0.45)'
+    g.beginPath()
+    g.arc((k / 6) * W, 9, 1.6, 0, Math.PI * 2)
+    g.fill()
+  }
+  const t = new THREE.CanvasTexture(cv)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+
+/** a cap's bill: oval in plan, attached to the front of the rim, curved down at its sides */
+function visor(rim: THREE.Vector3[], c: THREE.Vector3, depth: number, spread: number, droop: number, curl: number) {
+  const N = 40, M = 6
+  const half = spread
+  const at = (phi: number) => {
+    // rim point at this column (rim runs 0..2π)
+    const f = (((phi / (Math.PI * 2)) % 1) + 1) % 1 * (rim.length - 1)
+    const i = Math.floor(f), t = f - i
+    return rim[i].clone().lerp(rim[Math.min(rim.length - 1, i + 1)], t)
+  }
+  const top: number[] = [], bot: number[] = [], idx: number[] = [], edge: THREE.Vector3[] = []
+  for (let i = 0; i <= N; i++) {
+    const u = (i / N) * 2 - 1
+    const phi = u * half
+    const p = at(phi)
+    const out = new THREE.Vector3(p.x - c.x, 0, p.z - c.z).normalize()
+    // bend the outward direction toward straight ahead so the bill is a flat oval, not a ring
+    out.lerp(new THREE.Vector3(0, 0, 1), 0.55).normalize()
+    const len = depth * Math.sqrt(Math.max(0, 1 - u * u * 0.94)) + 0.004
+    for (let j = 0; j <= M; j++) {
+      const s = j / M
+      const q = p.clone().addScaledVector(out, len * s)
+      q.y -= droop * len * s + curl * u * u * len * s * 0.55 + 0.0015 * s
+      top.push(q.x, q.y, q.z)
+      bot.push(q.x, q.y - 0.0028, q.z)
+      if (j === M) edge.push(q.clone().add(new THREE.Vector3(0, -0.0014, 0)))
+    }
+  }
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < M; j++) {
+      const a = i * (M + 1) + j
+      idx.push(a, a + 1, a + M + 1, a + 1, a + M + 2, a + M + 1)
+    }
+  const mk = (pts: number[], flip: boolean) => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+    const ix = flip ? idx.slice() : idx
+    if (flip) for (let k = 0; k < ix.length; k += 3) [ix[k + 1], ix[k + 2]] = [ix[k + 2], ix[k + 1]]
+    g.setIndex(ix)
+    g.computeVertexNormals()
+    return g
+  }
+  return { top: mk(top, false), bottom: mk(bot, true), edge }
+}
+
 export function addAccessories(ctx: Ctx) {
   const { avatar } = ctx
   const head = ctx.boneByName.get('head')!
@@ -267,6 +347,30 @@ export function addAccessories(ctx: Ctx) {
   }
   const h = ctx.sel ? measureHead(ctx, () => 0.003, !!ctx.hairPts && ctx.sel.hair !== undefined && /long|bob|braid|ponytail|culturalibre_hair_01/.test(ctx.sel.hair), ctx.hairPts) : measureHead(ctx, padAt, curtain)
 
+  // hats over real hair sit on the skull and press the hair under them flat
+  const hc = ctx.sel && ctx.hairGeo ? measureHead(ctx, () => 0.003) : h
+  const press = (cutFront: number, cutBack: number, over = 0.0015) => {
+    const g = ctx.hairGeo
+    if (!g || hc === h) return
+    const p = g.attributes.position as THREE.BufferAttribute
+    const d = new THREE.Vector3()
+    for (let i = 0; i < p.count; i++) {
+      d.set(p.getX(i), p.getY(i), p.getZ(i)).sub(hc.c)
+      const back = (1 - d.z / Math.max(1e-6, Math.hypot(d.x, d.z))) / 2
+      const cut = cutFront + (cutBack - cutFront) * back
+      const w = Math.min(1, Math.max(0, (p.getY(i) - (cut - 0.022)) / 0.02))
+      if (!w) continue
+      const r = d.length()
+      d.divideScalar(r)
+      const lim = hc.dist(d) + over
+      if (r <= lim) continue
+      const r2 = r + (lim + (r - lim) * 0.03 - r) * w * w * (3 - 2 * w)
+      p.setXYZ(i, hc.c.x + d.x * r2, hc.c.y + d.y * r2, hc.c.z + d.z * r2)
+    }
+    p.needsUpdate = true
+    g.computeVertexNormals()
+  }
+
   // ---------------------------------------------------------------- head
   if (hatOn) {
     const item = it(avatar.head)
@@ -275,17 +379,24 @@ export function addAccessories(ctx: Ctx) {
     switch (avatar.head) {
       case 'head-cap':
       case 'head-snap': {
-        const { g, rim } = dome(h, 0.006, browY + 0.012, h.eyeY - 0.005)
-        const crown = add(head, g, cloth(c1, 0.75))
+        const snap = avatar.head === 'head-snap'
+        const cutF = browY + 0.014, cutB = h.eyeY - 0.004
+        press(cutF, cutB)
+        const { g, rim } = dome(hc, 0.008, cutF, cutB)
+        const crown = add(head, g, Object.assign(cloth(c1, 0.75), { map: panelTexture() }))
         crown.name = 'hat'
-        const front = brim(rim, h.c, (phi) => Math.max(0, Math.cos(phi) - 0.25) * (avatar.head === 'head-snap' ? 0.09 : 0.085), avatar.head === 'head-snap' ? 0.02 : 0.32)
-        add(head, front, Object.assign(cloth(c2, 0.7), { side: THREE.DoubleSide }))
-        const btn = new THREE.SphereGeometry(0.006, 12, 8)
-        add(head, btn, cloth(c2), new THREE.Vector3(h.c.x, h.c.y + h.dist(new THREE.Vector3(0, 1, 0)) + 0.006, h.c.z))
+        // the bill: only in front, an oval in plan, curved down at its sides unless it is a snapback
+        const bill = visor(rim, hc.c, 0.08, 0.92, snap ? 0.03 : 0.16, snap ? 0.04 : 0.8)
+        const bm = Object.assign(cloth(c2, 0.7), { side: THREE.DoubleSide })
+        add(head, bill.top, bm)
+        add(head, bill.bottom, cloth(snap ? '#2a2733' : c2, 0.8))
+        add(head, tube(bill.edge, 0.0022, false, 96, 6), cloth(c2, 0.7))
+        add(head, new THREE.SphereGeometry(0.0055, 12, 8), cloth(c2), new THREE.Vector3(hc.c.x, hc.c.y + hc.dist(new THREE.Vector3(0, 1, 0)) + 0.0085, hc.c.z))
         break
       }
       case 'head-beanie': {
-        const { g } = dome(h, 0.006, h.eyeY + 0.068, h.eyeY - 0.002, { slouch: 0.025 })
+        press(h.eyeY + 0.068, h.eyeY - 0.002)
+        const { g } = dome(hc, 0.006, h.eyeY + 0.068, h.eyeY - 0.002, { slouch: 0.025 })
         const knit = knitTexture(24)
         knit.repeat.set(3, 2)
         add(head, g, Object.assign(cloth(c1, 0.95), { map: knit }))
@@ -294,7 +405,7 @@ export function addAccessories(ctx: Ctx) {
         for (let i = 0; i < 64; i++) {
           const phi = (i / 64) * Math.PI * 2
           const back = (1 - Math.cos(phi)) / 2
-          cuff.push(onHead(h, phi, h.eyeY + 0.068 - back * 0.07, 0.008))
+          cuff.push(onHead(hc, phi, h.eyeY + 0.068 - back * 0.07, 0.008))
         }
         const k2 = knitTexture(40)
         k2.repeat.set(4, 1)
@@ -302,7 +413,8 @@ export function addAccessories(ctx: Ctx) {
         break
       }
       case 'head-bandana': {
-        const { g, rim } = dome(h, 0.003, browY + 0.006, h.eyeY - 0.015)
+        press(browY + 0.006, h.eyeY - 0.015)
+        const { g, rim } = dome(hc, 0.003, browY + 0.006, h.eyeY - 0.015)
         add(head, g, cloth(c1, 0.8))
         const back = rim[Math.floor(rim.length / 2)]
         for (const s of [-1, 1]) {
@@ -313,23 +425,71 @@ export function addAccessories(ctx: Ctx) {
         break
       }
       case 'head-bucket': {
-        const { g, rim } = dome(h, 0.012, browY + 0.02, h.eyeY + 0.0)
+        press(browY + 0.02, h.eyeY + 0.0)
+        const { g, rim } = dome(hc, 0.012, browY + 0.02, h.eyeY + 0.0)
         add(head, g, cloth(c1, 0.9))
-        add(head, brim(rim, h.c, () => 0.055, 0.6), Object.assign(cloth(c1, 0.9), { side: THREE.DoubleSide }))
+        add(head, brim(rim, hc.c, () => 0.055, 0.6), Object.assign(cloth(c1, 0.9), { side: THREE.DoubleSide }))
         break
       }
       case 'head-fedora': {
-        const { g, rim } = dome(h, 0.02, browY + 0.022, h.eyeY + 0.006)
-        // pinch the crown: a dent along the top
-        const p = g.attributes.position
-        for (let i = 0; i < p.count; i++) {
-          const y = p.getY(i)
-          if (y > h.c.y + 0.06) p.setY(i, y + 0.012 - Math.exp(-((p.getX(i) / 0.025) ** 2)) * Math.min(1, (y - h.c.y - 0.06) / 0.03) * 0.014)
+        const cutF = browY + 0.022, cutB = h.eyeY + 0.01
+        press(cutF, cutB)
+        // a felt crown: straight, slightly tapered sides from the band line up to a pinched top with a crease
+        const N = 72, K = 14
+        const ring: THREE.Vector3[] = []
+        for (let i = 0; i <= N; i++) {
+          const phi = (i / N) * Math.PI * 2
+          ring.push(onHead(hc, phi, cutF + (cutB - cutF) * (1 - Math.cos(phi)) / 2, 0.012))
         }
-        g.computeVertexNormals()
-        add(head, g, cloth(c1, 0.8))
-        add(head, brim(rim, h.c, (phi) => 0.07 + Math.cos(phi) * 0.008, 0.12), Object.assign(cloth(c1, 0.8), { side: THREE.DoubleSide }))
-        add(head, tube(rim.map((q) => q.clone().sub(h.c).multiplyScalar(1.03).add(h.c).add(new THREE.Vector3(0, 0.007, 0))).slice(0, -1), 0.0065, true, 96, 6), cloth(c2, 0.5))
+        const topY = hc.c.y + hc.dist(new THREE.Vector3(0, 1, 0)) + 0.045
+        const crownAt = (i: number, t: number) => {
+          const r = ring[i]
+          const k = 1 - 0.13 * t - 0.12 * Math.max(0, t - 0.8) / 0.2
+          const x = hc.c.x + (r.x - hc.c.x) * k, z = hc.c.z + (r.z - hc.c.z) * k
+          // the crease runs front to back; the front is pinched in on both sides
+          const crease = Math.exp(-(((x - hc.c.x) / 0.03) ** 2)) * 0.018 * Math.max(0, (t - 0.75) / 0.25)
+          const pinch = Math.max(0, Math.cos(Math.atan2(r.x - hc.c.x, r.z - hc.c.z))) ** 4 * 0.004 * t
+          const y = r.y + (topY - r.y - crease) * t
+          return new THREE.Vector3(x - Math.sign(x - hc.c.x) * pinch, y, z)
+        }
+        const part = (t0: number, t1: number) => {
+          const P: number[] = [], I: number[] = []
+          for (let j = 0; j <= K; j++)
+            for (let i = 0; i <= N; i++) {
+              const q = crownAt(i, t0 + ((t1 - t0) * j) / K)
+              P.push(q.x, q.y, q.z)
+            }
+          for (let j = 0; j < K; j++)
+            for (let i = 0; i < N; i++) {
+              const o = j * (N + 1) + i
+              I.push(o, o + 1, o + N + 1, o + 1, o + N + 2, o + N + 1)
+            }
+          const g = new THREE.BufferGeometry()
+          g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3))
+          g.setIndex(I)
+          g.computeVertexNormals()
+          return g
+        }
+        const felt = cloth(c1, 0.75)
+        const crown = add(head, part(0.19, 1), felt)
+        crown.name = 'hat'
+        // the top: a fan over the last row
+        const tp: number[] = [], ti: number[] = []
+        const mid = crownAt(0, 1).clone().setX(hc.c.x).setZ(hc.c.z)
+        mid.y = topY - 0.02
+        tp.push(mid.x, mid.y, mid.z)
+        for (let i = 0; i <= N; i++) {
+          const q = crownAt(i, 1)
+          tp.push(q.x, q.y, q.z)
+          if (i < N) ti.push(0, i + 2, i + 1)
+        }
+        const tg = new THREE.BufferGeometry()
+        tg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3))
+        tg.setIndex(ti)
+        tg.computeVertexNormals()
+        add(head, tg, felt)
+        add(head, part(0, 0.19), cloth(c2, 0.5))
+        add(head, brim(ring, hc.c, (phi) => 0.068 + Math.cos(phi) * 0.008, 0.1), Object.assign(cloth(c1, 0.75), { side: THREE.DoubleSide }))
         break
       }
       case 'head-crown': {

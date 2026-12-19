@@ -272,8 +272,28 @@ if (uNoCut < 0.5 && garment(vRest).x > 0.012) discard;`,
 `,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+{
+  // micro relief: pores and fine unevenness as a screen-space bump, faded out where a pixel covers several pores
+  vec3 q = vRest * 2600.0;
+  float fw = length(fwidth(q));
+  float k = 1.0 - smoothstep(0.35, 1.1, fw);
+  if (k > 0.0) {
+    float pore = smoothstep(0.6, 0.85, sqNoise(q)) + smoothstep(0.66, 0.9, sqNoise(q * 1.9 + 7.0)) * 0.6;
+    float h = (0.6 * sqNoise(vRest * 700.0) - pore) * 0.00009 * k;
+    vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
+    vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
+    float det = dot(dpx, r1);
+    vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+    normal = normalize(abs(det) * normal - grad);
+    roughnessFactor = min(1.0, roughnessFactor + pore * 0.08 * k);
   }
-  mat.customProgramCacheKey = () => 'sq-skin-v4'
+}`,
+      )
+  }
+  mat.customProgramCacheKey = () => 'sq-skin-v5'
   return mat
 }
 
