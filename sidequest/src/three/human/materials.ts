@@ -171,6 +171,10 @@ if (uNoCut < 0.5 && garment(vRest).x > 0.012) discard;`,
   float orbit = exp(-dot(eo, eo) / 0.0003) * front;
   col *= 1.0 - orbit * 0.12 * paint;
 
+  // the eye socket the eyeball does not fill: in shadow, not the texture's pink
+  // (the outer corner of the eye, beside the eyeball and behind its front)
+  float sock = (1.0 - smoothstep(0.018, 0.0205, length(p - eye))) * (1.0 - smoothstep(0.003, 0.007, p.z - eye.z));
+  col = mix(col, vec3(0.07, 0.04, 0.04), sock * 0.88);
   // lips
   float lipM = smoothstep(0.28, 0.62, vLip);
   vec3 lipC = uLip;
@@ -221,7 +225,7 @@ if (uNoCut < 0.5 && garment(vRest).x > 0.012) discard;`,
   // shaved sides: dark natural stubble, whatever the dye on top
   float sideK = smoothstep(-0.012, 0.01, hairlineK(p, 0.0) + hn * 2.0);
   float dots = smoothstep(0.45, 0.75, sqNoise(p * 2600.0));
-  col = mix(col, col * vec3(0.6, 0.58, 0.58), max(sideK - roots, 0.0) * max(paint, uScalpOn) * (uHL2.y > 0.5 && uHL2.y < 2.5 ? 1.0 : 0.0) * (0.18 + dots * 0.4));
+  col = mix(col, mix(col * 0.55, vec3(0.06, 0.05, 0.05), 0.45), max(sideK - roots, 0.0) * max(paint, uScalpOn) * (uHL2.y > 0.5 && uHL2.y < 2.5 ? 1.0 : 0.0) * (0.18 + dots * 0.4));
 
   // make-up
   vec2 ed = vec2((p.x - eye.x) * side, p.y - eye.y);
@@ -269,20 +273,28 @@ if (uNoCut < 0.5 && garment(vRest).x > 0.012) discard;`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRough;')
   }
-  mat.customProgramCacheKey = () => 'sq-skin-v3'
+  mat.customProgramCacheKey = () => 'sq-skin-v4'
   return mat
 }
 
 /** procedural eye texture: sclera, iris fibres, limbal ring, pupil, catchlight comes from the env */
 const eyeTex = new Map<string, THREE.CanvasTexture>()
-function eyeTexture(iris: string, glow: boolean) {
-  const key = iris + glow
+function eyeTexture(iris: string, glow: boolean, photo?: CanvasImageSource) {
+  const key = iris + glow + (photo ? 'p' : '')
   const hit = eyeTex.get(key)
   if (hit) return hit
-  const S = 256
+  const S = photo ? 512 : 256
   const c = document.createElement('canvas')
   c.width = c.height = S
-  const g = c.getContext('2d')!
+  const g = c.getContext('2d', { willReadFrequently: !!photo })!
+  if (photo) {
+    photoEye(g, S, photo, iris, glow)
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 4
+    eyeTex.set(key, t)
+    return t
+  }
   // sclera with faint vessels and edge shading
   const sc = g.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S * 0.55)
   sc.addColorStop(0, '#F4EEEA')
@@ -343,9 +355,62 @@ function eyeTexture(iris: string, glow: boolean) {
   return t
 }
 
-export function eyeMaterial(iris: string, glow = false) {
+/**
+ * a real eye photo recoloured to the chosen iris: the photo's own light and dark fibres, crypts and
+ * limbal ring stay, the hue comes from the pick; the sclera keeps its veins but is toned down
+ */
+function photoEye(g: CanvasRenderingContext2D, S: number, photo: CanvasImageSource, iris: string, glow: boolean) {
+  g.drawImage(photo, 0, 0, S, S)
+  const img = g.getImageData(0, 0, S, S)
+  const d = img.data
+  const col = new THREE.Color(iris)
+  // sRGB 0..255 of the pick, and a lighter tone for the collarette near the pupil
+  const [cr, cg, cb] = [col.r, col.g, col.b].map((v) => Math.round(THREE.MathUtils.clamp(v, 0, 1) * 255))
+  const R = S * 0.215
+  const mid = S / 2
+  // the photo iris is dark brown: its mean light, so the pick shows at its own brightness
+  const mean = 30
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4
+      const r = Math.hypot(x + 0.5 - mid, y + 0.5 - mid) / R
+      const l = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114)
+      if (r < 1.04) {
+        // iris: keep the fibre pattern as light and dark around the pick; pupil stays black
+        const k = THREE.MathUtils.smoothstep(r, 0.34, 0.42) * (1 - THREE.MathUtils.smoothstep(r, 0.96, 1.04))
+        const s = Math.min(2.0, l / mean) * (glow ? 1.25 : 1)
+        const grey = (cr * 0.299 + cg * 0.587 + cb * 0.114) * (glow ? 0 : 0.45)
+        const warm = (1 - THREE.MathUtils.smoothstep(r, 0.42, 0.62)) * 0.25
+        // real irises are muted: a third of the way to grey
+        const sat = glow ? 1 : 0.55
+        const ir = (cr * sat + grey) * s * (1 - warm) + 230 * warm * s * 0.5
+        const ig = (cg * sat + grey) * s * (1 - warm) + 180 * warm * s * 0.5
+        const ib = (cb * sat + grey) * s * (1 - warm) + 110 * warm * s * 0.5
+        d[i] = d[i] * (1 - k) + Math.min(255, ir) * k
+        d[i + 1] = d[i + 1] * (1 - k) + Math.min(255, ig) * k
+        d[i + 2] = d[i + 2] * (1 - k) + Math.min(255, ib) * k
+        if (r < 0.4) {
+          const p = 1 - THREE.MathUtils.smoothstep(r, 0.34, 0.4)
+          d[i] *= 1 - p * 0.9
+          d[i + 1] *= 1 - p * 0.9
+          d[i + 2] *= 1 - p * 0.9
+        }
+      } else {
+        // sclera: not paper white, a touch warmer and darker towards the corners
+        const edge = THREE.MathUtils.smoothstep(r, 1.2, 2.3)
+        const dim = 0.95 - edge * 0.12
+        d[i] = d[i] * dim
+        d[i + 1] = d[i + 1] * dim * 0.97
+        d[i + 2] = d[i + 2] * dim * 0.95
+      }
+    }
+  }
+  g.putImageData(img, 0, 0)
+}
+
+export function eyeMaterial(iris: string, glow = false, photo?: CanvasImageSource) {
   return new THREE.MeshPhysicalMaterial({
-    map: eyeTexture(iris, glow),
+    map: eyeTexture(iris, glow, photo),
     roughness: 0.25,
     clearcoat: 1,
     clearcoatRoughness: 0.02,

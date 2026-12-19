@@ -13,7 +13,7 @@ import { addClothes, cutUniforms } from './clothes'
 import { addHair, hairlineFor } from './hair'
 import { hairlineUniforms } from './hairline'
 import { addAccessories } from './accessories'
-import { fitProxy, proxyNormals, proxySkin, dyeMaterial, SKINS, WEAR, type Proxy, type WearSet } from './wear'
+import { fitProxy, proxyNormals, proxySkin, dyeMaterial, EYE_PHOTO, SKINS, WEAR, type Proxy, type WearSet } from './wear'
 import type { Selection } from './outfit'
 
 export interface HumanRig {
@@ -260,7 +260,7 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look, we
       : new THREE.Color(THREE.MathUtils.clamp(r.x, 0.2, 1.15), THREE.MathUtils.clamp(r.y, 0.2, 1.15), THREE.MathUtils.clamp(r.z, 0.2, 1.15))
     so.noBrows = true
     so.noCut = true
-    so.scalp = !wear.sel.hair && avatar.hair !== 'hair-none'
+    so.scalp = (!wear.sel.hair || !!wear.sel.hairClip) && avatar.hair !== 'hair-none'
   }
   if (avatar.tattoo && avatar.tattoo !== 'tat-none') {
     const tex = track(new THREE.CanvasTexture(paintArm(null, avatar.tattoo, it(avatar.tattoo).c)))
@@ -290,7 +290,7 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look, we
   for (let i = 0; i < lip.length; i++) lip[i] = data.lip[body.vert[i]] / 255
   bodyMesh.geometry.setAttribute('lip', new THREE.BufferAttribute(lip, 1))
   const hp = wear?.sel.hair ? wear.set.proxies.get(wear.sel.hair) : undefined
-  const hpts = hp && wear ? opaqueHair(hp, fitProxy(hp, pos), wear.set.tex.get(WEAR[hp.id]?.diffuse ?? '')) : undefined
+  const hpts = hp && wear ? opaqueHair(hp, fitProxy(hp, pos), wear.set.tex.get(WEAR[hp.id]?.diffuse ?? ''), wear.sel.hairClip && fitProxy(hp, data.base), wear.sel.hairClip) : undefined
   bodyMesh.geometry.setAttribute('hcov', new THREE.BufferAttribute(hpts ? hairCover(ctx, body.vert, hpts) : new Float32Array(body.vert.length), 1))
   bodyMesh.name = 'body'
 
@@ -300,12 +300,17 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look, we
   for (const s of ['L', 'R'] as const) {
     const c = eyeC[s]
     const r = 0.0122 * shape.scale * (1 + Math.max(-0.3, Math.min(0.3, (look.eyeSize ?? 0) * 0.08)))
-    const mat = track(eyeMaterial(s === 'L' ? iris : eyeItem.c2 ?? iris, avatar.eyes === 'eyes-neon' || avatar.eyes === 'eyes-star'))
+    const mat = track(eyeMaterial(s === 'L' ? iris : eyeItem.c2 ?? iris, avatar.eyes === 'eyes-neon' || avatar.eyes === 'eyes-star', EYE_PHOTO ? (wear?.set.tex.get(EYE_PHOTO)?.image as CanvasImageSource | undefined) : undefined))
     const geo = track(new THREE.SphereGeometry(r, 40, 28))
     // planar front projection so the iris sits on +z
     const p = geo.attributes.position
     const uv = geo.attributes.uv
-    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / r * 0.5 + 0.5, p.getY(i) / r * 0.5 + 0.5 + (p.getZ(i) < 0 ? 5 : 0))
+    for (let i = 0; i < p.count; i++) {
+      // the back half takes the sclera at the picture's rim
+      const x = p.getX(i) / r, y = p.getY(i) / r, back = p.getZ(i) < 0
+      const k = back ? 0.98 / Math.max(1e-6, Math.hypot(x, y)) : 1
+      uv.setXY(i, x * k * 0.5 + 0.5, y * k * 0.5 + 0.5)
+    }
     const eye = new THREE.Mesh(geo, mat)
     const bone = boneByName.get(`eye.${s}`)!
     bone.updateMatrixWorld(true)
@@ -320,7 +325,10 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look, we
   }
 
   // ---------------------------------------------------------------- outfit, hair, accessories
-  if (wear) addWear(ctx, wear.set, wear.sel, hairC)
+  if (wear) {
+    addWear(ctx, wear.set, wear.sel, hairC)
+    if (avatar.hair === 'hair-mohawk') addHair(ctx)
+  }
   else {
     addClothes(ctx)
     addHair(ctx)
@@ -368,6 +376,13 @@ export function buildHuman(data: HumanData, avatar: AvatarConfig, look: Look, we
     root.updateMatrixWorld(true)
   }
   pose(0, 0, 0)
+  // everything opaque casts and takes the key light's shadow; the soft see-through passes only take it
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return
+    const m = o.material as THREE.Material
+    o.receiveShadow = true
+    o.castShadow = !m.transparent
+  })
 
   const headY = ctx.joint('head').y + 0.09 * shape.scale
   let nextBlink = 1.5
@@ -432,18 +447,18 @@ function addWear(ctx: Ctx, set: WearSet, sel: Selection, hairC: string) {
   piece(sel.shoes)
   piece(sel.hat, sel.hatTint ? { tint: new THREE.Color(sel.hatTint), tintK: 0.85 } : {})
   const hc = new THREE.Color(hairC)
-  const hair = piece(sel.hair, { tint: hc, tintK: 1, roughness: 0.5, detail: (sel.hair && WEAR[sel.hair]?.luma) || undefined }, 0, 'edge')
+  const hair = piece(sel.hair, { tint: hc, tintK: 1, roughness: 0.5, detail: (sel.hair && WEAR[sel.hair]?.luma) || undefined, clip: sel.hairClip }, 0, 'edge')
   const hp = sel.hair && set.proxies.get(sel.hair)
   if (hp) ctx.hairPts = fitProxy(hp, ctx.pos)
   if (hair) hair.renderOrder = 3
   const brows = piece(sel.brows, { tint: hc.clone().multiplyScalar(0.8), tintK: 1, lumaOnly: true, alpha: true, doubleSided: true }, 0, 'only')
   if (brows) brows.renderOrder = 2
-  const lashes = piece(sel.lashes, { tint: new THREE.Color('#141016'), tintK: 1, lumaOnly: true, alpha: true, doubleSided: true }, 0, 'only')
+  const lashes = piece(sel.lashes, { tint: new THREE.Color('#141016'), tintK: 1, lumaOnly: true, alpha: true, doubleSided: true, fadeBelow: ctx.restJoint('eye.L').y }, 0, 'only')
   if (lashes) lashes.renderOrder = 2
 }
 
 /** points on a hair mesh where its texture is solid (strands, not the clear card around them) */
-function opaqueHair(px: Proxy, at: Float32Array, tex: THREE.Texture | undefined) {
+function opaqueHair(px: Proxy, at: Float32Array, tex: THREE.Texture | undefined, rest?: Float32Array, clip?: { halfX?: number; minY?: number }) {
   let alpha: ((u: number, v: number) => number) | null = null
   try {
     const img = tex?.image as CanvasImageSource | undefined
@@ -469,6 +484,11 @@ function opaqueHair(px: Proxy, at: Float32Array, tex: THREE.Texture | undefined)
       const u = px.uv[r[0] * 2] * a + px.uv[r[1] * 2] * b + px.uv[r[2] * 2] * c
       const v = px.uv[r[0] * 2 + 1] * a + px.uv[r[1] * 2 + 1] * b + px.uv[r[2] * 2 + 1] * c
       if (alpha && alpha(u, v) < 0.6) continue
+      if (rest && clip) {
+        // what a cut-down style keeps (as the hair material's clip)
+        const at3 = (n: number) => rest[px.vmap[r[0]] * 3 + n] * a + rest[px.vmap[r[1]] * 3 + n] * b + rest[px.vmap[r[2]] * 3 + n] * c
+        if (Math.abs(at3(0)) > (clip.halfX ?? 10) || at3(1) < (clip.minY ?? -10)) continue
+      }
       for (let n = 0; n < 3; n++) out.push(at[px.vmap[r[0]] * 3 + n] * a + at[px.vmap[r[1]] * 3 + n] * b + at[px.vmap[r[2]] * 3 + n] * c)
     }
   }

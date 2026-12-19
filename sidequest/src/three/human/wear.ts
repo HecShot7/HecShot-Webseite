@@ -23,6 +23,8 @@ export interface WearInfo {
   luma?: number | null
 }
 export const WEAR = catalog.items as unknown as Record<string, WearInfo>
+/** a real eye photo, cropped round its iris (see scripts/build-wear.py) */
+export const EYE_PHOTO = (catalog as { eye?: string }).eye
 export const SKINS = catalog.skins as Record<string, { diffuse: string; average: string }>
 
 export interface Proxy {
@@ -112,6 +114,7 @@ export interface WearSet {
 
 export async function loadWear(ids: string[], skin: string): Promise<WearSet> {
   const names: [string, boolean][] = [[SKINS[skin].diffuse, true]]
+  if (EYE_PHOTO) names.push([EYE_PHOTO, true])
   for (const id of ids) {
     const w = WEAR[id]
     if (w.diffuse) names.push([w.diffuse, true])
@@ -205,6 +208,10 @@ export interface DyeOpts {
   lumaOnly?: boolean
   /** keep the texture's own light and dark (hair strands): its mean luminance, recoloured to the tint */
   detail?: number
+  /** lashes: the lower ones (below this rest height) fainter than the upper */
+  fadeBelow?: number
+  /** cut a style down (rest space): keep only a strip |x| < halfX (mohawk), only above minY (fade) */
+  clip?: { halfX?: number; minY?: number }
 }
 
 /** material for a worn piece: its texture, optionally recoloured through the dye mask */
@@ -226,6 +233,8 @@ export function dyeMaterial(o: DyeOpts) {
     uTintK: { value: o.tint ? o.tintK ?? 1 : 0 },
     uSplit: { value: o.splitY ?? -10 },
     uLuma: { value: o.lumaOnly ? 1 : 0 },
+    uFade: { value: o.fadeBelow ?? -10 },
+    uClip: { value: new THREE.Vector2(o.clip?.halfX ?? 10, o.clip?.minY ?? -10) },
     uMean: { value: o.detail ? Math.max(0.002, o.detail) : 0 },
   }
   mat.onBeforeCompile = (sh) => {
@@ -234,10 +243,11 @@ export function dyeMaterial(o: DyeOpts) {
       .replace('#include <common>', '#include <common>\nattribute vec3 rest;\nvarying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rest;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform sampler2D uDye;\nuniform vec3 uTint;\nuniform float uTintK, uSplit, uLuma, uMean;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform sampler2D uDye;\nuniform vec3 uTint;\nuniform float uTintK, uSplit, uLuma, uMean, uFade;\nuniform vec2 uClip;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+if (abs(vRest.x) > uClip.x || vRest.y < uClip.y) discard;
 {
   float g = dot(texture2D(uDye, vMapUv).rgb, vec3(0.299, 0.587, 0.114));
   float k = uTintK * smoothstep(uSplit - 0.01, uSplit + 0.01, vRest.y);
@@ -250,9 +260,10 @@ export function dyeMaterial(o: DyeOpts) {
     dyed = uTint * clamp(0.25 + s * 0.75, 0.0, 2.5) + vec3(0.012) * clamp(s - 1.0, 0.0, 2.0);
   }
   diffuseColor.rgb = mix(diffuseColor.rgb, dyed, k);
+  if (uFade > -5.0) diffuseColor.a *= mix(0.4, 1.0, smoothstep(uFade - 0.004, uFade + 0.001, vRest.y));
 }`,
       )
   }
-  mat.customProgramCacheKey = () => 'sq-dye-v2'
+  mat.customProgramCacheKey = () => 'sq-dye-v4'
   return mat
 }

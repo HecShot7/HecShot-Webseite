@@ -20,10 +20,18 @@ export interface Selection {
   outfitTint?: Tint
   shoes?: string
   hair?: string
+  /** a style cut out of a fuller one: see DyeOpts.clip */
+  hairClip?: { halfX?: number; minY?: number }
   hat?: string
   hatTint?: string
   brows: string
   lashes: string
+}
+
+/** styles cut from a fuller mesh (rest-space units): a mohawk strip, a skin fade's shaved sides */
+const HAIR_CLIP: Record<string, { halfX?: number; minY?: number }> = {
+  'hair-fade': { minY: 0.788 },
+  'hair-undercut': { minY: 0.781 },
 }
 
 /** top item → outfit proxy, shoes and how the item's colour goes on it */
@@ -60,7 +68,8 @@ const HAIR: Record<string, { f: string; m: string } | null> = {
   'hair-curls': { f: 'toigo_curled_under_bob', m: 'culturalibre_hair_05' },
   'hair-long': { f: 'culturalibre_hair_01', m: 'long01' },
   'hair-bun': { f: 'rehmanpolanski_hair_bun_brown', m: 'rehmanpolanski_hair_bun_brown' },
-  'hair-mohawk': { f: 'short01', m: 'short01' },
+  // a real spiky crest: the procedural strand shells (hair.ts) do it better than any mesh here
+  'hair-mohawk': null,
   'hair-undercut': { f: 'short04', m: 'short04' },
   'hair-afro': { f: 'afro01', m: 'afro01' },
   'hair-ponytail': { f: 'ponytail01', m: 'ponytail01' },
@@ -121,6 +130,7 @@ export function selectWear(avatar: AvatarConfig, sex: number, override?: Partial
     outfitTint: tint !== 'none' && item?.c ? { color: item.c, k: 1, upper: tint === 'upper' } : undefined,
     shoes: o.shoes[m ? 1 : 0],
     hair,
+    hairClip: hair ? HAIR_CLIP[avatar.hair] : undefined,
     hat: HAT[avatar.head],
     hatTint: ITEM[avatar.head]?.c,
     brows: BROWS[avatar.brows] ?? 'eyebrow001',

@@ -3,7 +3,7 @@
  * them one after another and keeps the pictures as object URLs.
  */
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { studio } from './lights'
 import type { Look } from '../game/look'
 import type { AvatarConfig } from '../game/wardrobe'
 import { buildHuman } from './human/build'
@@ -17,7 +17,7 @@ export type ThumbView = 'face' | 'hair' | 'ear' | 'chest' | 'torso'
 const SIZE = 160
 const KEEP = 160
 
-let gl: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null = null
+let gl: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; light: ReturnType<typeof studio>; camera: THREE.PerspectiveCamera } | null = null
 function context() {
   if (gl) return gl
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' })
@@ -25,19 +25,8 @@ function context() {
   renderer.setSize(SIZE, SIZE, false)
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   const scene = new THREE.Scene()
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-  pmrem.dispose()
-  scene.environmentIntensity = 0.35
-  scene.add(new THREE.HemisphereLight('#FFF4F2', '#463A66', 0.55))
-  const key = new THREE.DirectionalLight('#FFE2CC', 2.8)
-  key.position.set(2.4, 2.4, 2.2)
-  const rim = new THREE.DirectionalLight('#A18AFF', 2.0)
-  rim.position.set(-2.5, 1.8, -2)
-  const fill = new THREE.DirectionalLight('#F498C3', 0.4)
-  fill.position.set(-2, 0.5, 2)
-  scene.add(key, rim, fill)
-  gl = { renderer, scene, camera: new THREE.PerspectiveCamera(24, 1, 0.02, 20) }
+  const light = studio(renderer, scene, 1024)
+  gl = { renderer, scene, light, camera: new THREE.PerspectiveCamera(24, 1, 0.02, 20) }
   return gl
 }
 
@@ -50,7 +39,7 @@ async function draw(avatar: AvatarConfig, look: Look, view: ThumbView) {
   const data = await loadHuman()
   const sel = selectWear(avatar, sexOf(look))
   const set = await loadWear(wearIds(sel), sel.skin).catch(() => undefined)
-  const { renderer, scene, camera } = context()
+  const { renderer, scene, light, camera } = context()
   const rig = buildHuman(data, avatar, look, set ? { set, sel } : undefined)
   try {
     // turn, height of the look-at point below the head joint, distance
@@ -58,6 +47,8 @@ async function draw(avatar: AvatarConfig, look: Look, view: ThumbView) {
     rig.root.rotation.y = turn
     rig.animate(0, 0)
     scene.add(rig.root)
+    // the shadow map only over what the picture shows: sharper shadows
+    light.fit(rig.height, Math.max(0, rig.headY - (view === 'torso' ? 0.75 : 0.4)))
     const y = rig.headY - drop
     camera.position.set(0, y + dist * 0.05, dist)
     camera.lookAt(0, y, 0)

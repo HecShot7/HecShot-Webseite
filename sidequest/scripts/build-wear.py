@@ -108,6 +108,14 @@ def write(root, proxies, remap, out_dir):
         med = np.median(im.reshape(-1, 3), axis=0)
         cat['skins'][sid] = {'diffuse': tex(root, e['material']['diffuse'], TEX_SIZE['skin'], out, q=80),
                              'average': '#%02x%02x%02x' % tuple(int(x) for x in med)}
+    # one real eye photo (sclera veins, iris fibres): cropped round its iris so the iris spans
+    # 0.43 of the picture, as on the eye spheres; the iris colour is applied at run time
+    im = Image.open(os.path.join(root, 'textures', 'eyes_brown.png')).convert('RGB')
+    cx, cy, ir = 722, 304, 115
+    half = ir / 0.215 / 2
+    im = im.crop((round(cx - half), round(cy - half), round(cx + half), round(cy + half))).resize((512, 512), Image.LANCZOS)
+    im.save(os.path.join(out, 'tex', 'eye_photo.webp'), 'WEBP', quality=88, method=6)
+    cat['eye'] = 'eye_photo.webp'
     for pid, px in proxies.items():
         kind, m = px['kind'], px['entry']['material']
         # render vertices: unique (vertex, uv) pairs; quads → two triangles
@@ -167,7 +175,7 @@ def write(root, proxies, remap, out_dir):
     for f in os.listdir(out):
         if f not in keep:
             os.remove(os.path.join(out, f))
-    used_tex = {v for e in list(cat['items'].values()) + list(cat['skins'].values()) for k, v in e.items() if isinstance(v, str) and v.endswith('.webp')}
+    used_tex = {v for e in list(cat['items'].values()) + list(cat['skins'].values()) for k, v in e.items() if isinstance(v, str) and v.endswith('.webp')} | {cat['eye']}
     for f in os.listdir(os.path.join(out, 'tex')):
         if f not in used_tex:
             os.remove(os.path.join(out, 'tex', f))

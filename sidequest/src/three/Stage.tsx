@@ -5,9 +5,9 @@ import { RIM, Scene } from '../components/avatar/scene'
 import type { Look } from '../game/look'
 import { sexOf } from './human/weights'
 import { ITEM, type AvatarConfig } from '../game/wardrobe'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { loadHuman, type HumanData } from './human/data'
 import { buildHuman, type HumanRig } from './human/build'
+import { studio } from './lights'
 import { loadWear, type WearSet } from './human/wear'
 import { selectWear, wearIds, type Selection } from './human/outfit'
 
@@ -61,23 +61,9 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(26, 1, 0.02, 30)
-    // soft studio reflections for skin, metal and glass
-    const pmrem = new THREE.PMREMGenerator(renderer)
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    pmrem.dispose()
-    scene.environment = env
-    scene.environmentIntensity = 0.35
-    scene.add(new THREE.HemisphereLight('#FFF4F2', '#463A66', 0.5))
-    // key from the side and above: the face gets form instead of a flat front light
-    const key = new THREE.DirectionalLight('#FFE2CC', 2.8)
-    key.position.set(2.4, 2.4, 2.2)
-    scene.add(key)
-    const rim = new THREE.DirectionalLight('#A18AFF', 2.0)
-    rim.position.set(-2.5, 1.8, -2)
-    scene.add(rim)
-    const fill = new THREE.DirectionalLight('#F498C3', 0.35)
-    fill.position.set(-2, 0.5, 2)
-    scene.add(fill)
+    // studio light with soft shadows (lights.ts), shared with the picker thumbnails
+    const light = studio(renderer, scene)
+    const rim = light.rim
 
     // floor: soft contact shadow and a neon ring
     const floor = new THREE.Group()
@@ -141,6 +127,7 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
         height = rig.height
         headY = rig.headY
         turntable.add(rig.root)
+        light.fit(height)
         frame()
       },
       setFocus(f) {
@@ -248,7 +235,7 @@ export default function Stage({ avatar, look, focus = 'body', interactive = true
       document.removeEventListener('visibilitychange', vis)
       cv.removeEventListener('webglcontextlost', lost)
       rig?.dispose()
-      env.dispose()
+      light.dispose()
       shadowTex.dispose()
       shadow.geometry.dispose()
       ring.geometry.dispose()
