@@ -236,9 +236,12 @@ function DailyTab() {
             title="Deine Routinen"
             text="Lege wiederkehrende Aufgaben an – täglich, an bestimmten Tagen oder flexibel ×-mal pro Woche."
             action={
-              <button className="btn btn-primary" onClick={() => setEditor(true)}>
-                Daily Quest anlegen
-              </button>
+              <div className="space-y-4">
+                <QuickStart />
+                <button className="btn btn-ghost" onClick={() => setEditor(true)}>
+                  Eigene Daily Quest
+                </button>
+              </div>
             }
           />
         ) : (
@@ -391,6 +394,50 @@ function QuestRow({ q, today, onComplete, onMenu }: { q: RecurringQuest; today: 
       <button onClick={onMenu} className="grid h-9 w-9 place-items-center rounded-full text-mute" aria-label="Quest-Optionen">
         <Icon name="more" />
       </button>
+    </div>
+  )
+}
+
+/** one tap, one routine: a daily idea from a few groups, created as it is */
+function QuickStart() {
+  const { act, backend } = useGame()
+  const [busy, setBusy] = useState<string | null>(null)
+  const maxIdx = DIFFICULTIES.indexOf(backend?.config.caps.maxQuestDifficulty ?? 'normal')
+  const picks = useMemo(
+    () => ['Körper', 'Kopf', 'Alltag', 'Draußen'].map((g) => QUEST_IDEAS.find((x) => x.group === g)?.items.find((i) => i.frequency === 'daily')).filter((i): i is QuestIdea => !!i),
+    [],
+  )
+  return (
+    <div>
+      <div className="label mb-2">Schnellstart · ein Tipp</div>
+      <div className="flex flex-wrap justify-center gap-2">
+        {picks.map((i) => (
+          <button
+            key={i.title}
+            className="chip !py-2"
+            disabled={!!busy}
+            onClick={async () => {
+              sfx.tap()
+              setBusy(i.title)
+              await act(
+                (b) =>
+                  b.createQuest({
+                    title: i.title,
+                    difficulty: DIFFICULTIES.indexOf(i.difficulty) > maxIdx ? DIFFICULTIES[maxIdx] : i.difficulty,
+                    skills: i.skills,
+                    frequency: i.frequency,
+                    valueTarget: i.value?.target ?? null,
+                    valueUnit: i.value?.unit ?? null,
+                  }),
+                { success: `„${i.title}“ angelegt` },
+              )
+              setBusy(null)
+            }}
+          >
+            <Icon name="plus" size={14} strokeWidth={2.6} /> {i.title}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
