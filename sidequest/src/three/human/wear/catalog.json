@@ -209,6 +209,32 @@
    "roughness": 0.8,
    "z": 5
   },
+  "female_casualsuit01": {
+   "alpha": "opaque",
+   "average": "#59739f",
+   "color": "#ffffff",
+   "diffuse": "outfit_female_casualsuit01.webp",
+   "doubleSided": false,
+   "dye": "outfit_female_casualsuit01_dye.webp",
+   "kind": "outfits",
+   "luma": null,
+   "normal": "outfit_female_casualsuit01_normal.webp",
+   "roughness": 0.85,
+   "z": 50
+  },
+  "female_casualsuit02": {
+   "alpha": "opaque",
+   "average": "#6e80ae",
+   "color": "#ffffff",
+   "diffuse": "outfit_female_casualsuit02.webp",
+   "doubleSided": false,
+   "dye": "outfit_female_casualsuit02_dye.webp",
+   "kind": "outfits",
+   "luma": null,
+   "normal": "outfit_female_casualsuit02_normal.webp",
+   "roughness": 0.85,
+   "z": 50
+  },
   "female_elegantsuit01": {
    "alpha": "opaque",
    "average": "#604446",

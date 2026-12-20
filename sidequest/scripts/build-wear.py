@@ -80,6 +80,17 @@ def chunker():
     return chunks, add
 
 
+def _delogo():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('delogo', os.path.join(os.path.dirname(__file__), 'delogo.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.delogo
+
+
+DELOGO = _delogo()
+
+
 def tex(root, name, size, out, mode='RGB', q=82):
     """source texture → webp (or None when missing); returns the output file name"""
     if not name:
@@ -91,6 +102,9 @@ def tex(root, name, size, out, mode='RGB', q=82):
     path = os.path.join(out, 'tex', dst)
     if not os.path.exists(path):
         im = Image.open(src)
+        # the female casual tee carries the MakeHuman logo: painted off (no brand marks on clothes)
+        if name.startswith('outfit_female_casualsuit0') and 'normal' not in name:
+            im = DELOGO(im)
         im = im.convert('RGBA' if mode == 'RGBA' else 'RGB')
         if im.size[0] > size:
             im = im.resize((size, size), Image.LANCZOS)

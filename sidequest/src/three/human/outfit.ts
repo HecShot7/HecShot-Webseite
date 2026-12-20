@@ -42,7 +42,8 @@ const OUTFIT: Record<string, Fit> = {
   'top-hoodie': casual('male_casualsuit03'),
   'top-tank': { ...casual('female_sportsuit01_racer', 'male_casualsuit06'), tint: 'upper' },
   'top-shirt': casual('male_casualsuit01'),
-  'top-tee': casual('male_casualsuit06', 'male_casualsuit06', 'none'),
+  // female tees: MakeHuman's casual tee (its logo is painted off at build time, scripts/delogo.py)
+  'top-tee': { ...casual('female_casualsuit01', 'male_casualsuit06', 'none'), tintF: 'upper' },
   'top-bomber': casual('male_casualsuit05'),
   'top-track': { ...casual('female_sportsuit01', 'male_casualsuit03') },
   'top-hawaii': { ...casual('toigo_bodice_dress_with_lace_ruffle_skirt', 'male_casualsuit03'), shoes: ['shoes04', 'shoes06'] },
@@ -50,7 +51,7 @@ const OUTFIT: Record<string, Fit> = {
   'top-suit': { f: 'toigo_female_double-breasted_suit', m: 'toigo_male_double-breasted_suit', shoes: ['shoes04', 'shoes04'], tint: 'all' },
   'top-racer': { f: 'female_sportsuit01_racer', m: 'male_worksuit01', shoes: ['shoes06', 'shoes03'], tint: 'all' },
   'top-gold': { f: 'toigo_halter_dress_with_fluted_skirt', m: 'toigo_suit_with_dinner_jacket', shoes: ['shoes04', 'shoes04'], tint: 'upper', tintF: 'all' },
-  'top-crew': casual('male_casualsuit06'),
+  'top-crew': casual('female_casualsuit02', 'male_casualsuit06'),
   'top-mvp': { ...casual('toigo_cut_out_dress', 'male_casualsuit06'), shoes: ['shoes04', 'shoes06'], tintF: 'all' },
   'top-turtle': { ...casual('female_elegantsuit01', 'male_casualsuit03'), shoes: ['shoes04', 'shoes04'] },
   'top-denim': casual('male_casualsuit05'),
