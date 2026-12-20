@@ -377,6 +377,8 @@ export function randomAvatar(): AvatarConfig {
     const options = itemsFor(s).filter(isFree)
     out[s] = options[Math.floor(Math.random() * options.length)].id
   }
+  // bald only now and then: most dice rolls should show off a hairstyle
+  if (out.hair === 'hair-none' && Math.random() < 0.85) out.hair = DEFAULT_AVATAR.hair
   // keep extras occasional
   if (Math.random() < 0.6) out.head = 'head-none'
   if (Math.random() < 0.6) out.face = 'face-none'

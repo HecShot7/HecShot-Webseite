@@ -3,6 +3,7 @@ import type { Profile } from '../lib/types'
 import { ITEM, normalizeAvatar, type AvatarConfig, type Item } from '../game/wardrobe'
 import { INK, mix } from './avatar/color'
 import { RIM, Scene } from './avatar/scene'
+import { Thumb3D } from './Thumb3D'
 
 export { mix }
 
@@ -1540,7 +1541,7 @@ export function AvatarArt({ config, className, view = 'full' }: { config: Avatar
   )
 }
 
-export function Avatar({ profile, size = 48, ring, className = '' }: { profile: Pick<Profile, 'avatar' | 'avatarUrl' | 'playerName'>; size?: number; ring?: string; className?: string }) {
+export function Avatar({ profile, size = 48, ring, className = '' }: { profile: Pick<Profile, 'avatar' | 'avatarUrl' | 'playerName'> & { look?: Profile['look'] }; size?: number; ring?: string; className?: string }) {
   return (
     <div
       className={`relative shrink-0 overflow-hidden rounded-full bg-asphalt ${className}`}
@@ -1548,6 +1549,9 @@ export function Avatar({ profile, size = 48, ring, className = '' }: { profile: 
     >
       {profile.avatarUrl ? (
         <img src={profile.avatarUrl} alt={profile.playerName} className="h-full w-full object-cover" draggable={false} />
+      ) : profile.look ? (
+        // the real 3D character, drawn once and cached; the 2D portrait stands in meanwhile
+        <Thumb3D avatar={profile.avatar} look={profile.look} view="portrait" className="h-full w-full bg-[radial-gradient(circle_at_50%_30%,#3a3350,#1b1924)]" />
       ) : (
         <AvatarArt config={profile.avatar} className="h-full w-full" />
       )}

@@ -355,3 +355,18 @@
 .no-atmo .haze {
   background: var(--color-midnight) !important;
 }
+
+/* bottom action bar: solid enough that scrolled content never reads through it, with a soft fade above */
+.dock {
+  background: rgb(19 18 26 / 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid rgb(255 255 255 / 0.05);
+}
+.dock::before {
+  content: '';
+  position: absolute;
+  inset: -28px 0 100% 0;
+  background: linear-gradient(to top, rgb(19 18 26 / 0.94), transparent);
+  pointer-events: none;
+}

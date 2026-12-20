@@ -101,7 +101,13 @@ export function MissionDetail({ id }: { id: string }) {
         </div>
         {a?.granted && a.granted.xp === 0 && <p className="-mt-3 text-xs text-mute">Tageslimit erreicht – der Abschluss zählt trotzdem für deinen Log.</p>}
 
-        {m.description && <p className="leading-relaxed whitespace-pre-line">{m.description}</p>}
+        {m.description ? (
+          <p className="leading-relaxed whitespace-pre-line">{m.description}</p>
+        ) : (
+          <p className="leading-relaxed text-mute">{BRIEF[m.type]}</p>
+        )}
+
+        {a && <Track a={a} method={m.completionMethod} />}
 
         {/* meta */}
         <div className="grid grid-cols-2 gap-2 text-sm">
@@ -286,6 +292,61 @@ export function MissionDetail({ id }: { id: string }) {
   )
 }
 
+/** a line of flavour when the mission came without a description */
+const BRIEF: Record<Mission['type'], string> = {
+  story: 'Ein Kapitel deiner Geschichte. Zieh es durch – der Rest der Stadt schaut zu.',
+  relationship: 'Zeit zu zweit, ganz analog. Kein Handy-Marathon: einfach machen und es zählt.',
+  daily: 'Kleiner Job für heute. Schnell erledigt, sauber abgehakt.',
+  weekly: 'Eine Woche, ein Ziel. Teil es dir ein – Hauptsache, am Ende steht es.',
+  exploration: 'Raus aus dem Viertel. Neue Straße, neuer Blick, neue Story.',
+  coop: 'Allein geht das nicht. Hol deine Leute und erledigt es zusammen.',
+  secret: 'Kein Wort zu niemandem. Was hier passiert, bleibt unter euch.',
+  random: 'Zufall hat entschieden. Nimm es an – genau dafür ist die Stadt da.',
+  personal: 'Dein Ziel, dein Tempo. Niemand sonst muss es verstehen.',
+}
+
+/** where this mission stands: received → accepted → on it → (confirmation) → paid */
+function Track({ a, method }: { a: Assignment; method: Mission['completionMethod'] }) {
+  const confirm = method === 'creator' || method === 'joint'
+  const steps = ['Erhalten', 'Angenommen', 'Unterwegs', ...(confirm ? ['Bestätigung'] : []), 'Belohnt']
+  const at: Record<string, number> = {
+    available: 0,
+    scheduled: 0,
+    accepted: 1,
+    in_progress: 2,
+    paused: 2,
+    awaiting_confirmation: confirm ? 3 : 2,
+    completed: steps.length - 1,
+  }
+  const cur = at[a.status]
+  if (cur === undefined) return null
+  return (
+    <div className="panel rounded-2xl px-4 py-3">
+      <div className="flex items-center">
+        {steps.map((label, i) => {
+          const done = i < cur || a.status === 'completed'
+          const now = i === cur && a.status !== 'completed'
+          return (
+            <div key={label} className="flex flex-1 items-center last:flex-none">
+              <div className="flex flex-col items-center gap-1.5">
+                <span
+                  className={`grid h-5 w-5 rotate-45 place-items-center rounded-[5px] border-2 transition-colors ${
+                    done ? 'border-success bg-success' : now ? 'border-pink bg-pink/20 shadow-[0_0_12px_#F498C3aa]' : 'border-white/15'
+                  }`}
+                >
+                  {done && <Icon name="check" size={11} strokeWidth={3.5} className="-rotate-45 text-midnight" />}
+                </span>
+                <span className={`font-cond text-[0.62rem] font-bold tracking-wider uppercase ${now ? 'text-pink' : done ? 'text-ink' : 'text-mute'}`}>{label}</span>
+              </div>
+              {i < steps.length - 1 && <span className={`mx-1 mb-5 h-0.5 flex-1 rounded ${i < cur || a.status === 'completed' ? 'bg-success/70' : 'bg-white/10'}`} />}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <motion.div
@@ -310,7 +371,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 function ActionBar({ children }: { children: React.ReactNode }) {
   if (!children) return null
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-midnight via-midnight/95 to-transparent px-5 pt-8 pb-[calc(var(--safe-bottom)+16px)]">
+    <div className="dock fixed inset-x-0 bottom-0 z-40 px-5 pt-3 pb-[calc(var(--safe-bottom)+16px)]">
       <div className="mx-auto max-w-xl">{children}</div>
     </div>
   )

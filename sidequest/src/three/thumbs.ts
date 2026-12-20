@@ -12,7 +12,7 @@ import { selectWear, wearIds } from './human/outfit'
 import { loadWear } from './human/wear'
 import { sexOf } from './human/weights'
 
-export type ThumbView = 'face' | 'hair' | 'ear' | 'chest' | 'torso'
+export type ThumbView = 'face' | 'hair' | 'ear' | 'chest' | 'torso' | 'portrait'
 
 const SIZE = 160
 const KEEP = 160
@@ -40,10 +40,13 @@ async function draw(avatar: AvatarConfig, look: Look, view: ThumbView) {
   const sel = selectWear(avatar, sexOf(look))
   const set = await loadWear(wearIds(sel), sel.skin).catch(() => undefined)
   const { renderer, scene, light, camera } = context()
+  // profile portraits are shown larger than picker tiles
+  const px = view === 'portrait' ? 256 : SIZE
+  renderer.setSize(px, px, false)
   const rig = buildHuman(data, avatar, look, set ? { set, sel } : undefined)
   try {
     // turn, height of the look-at point below the head joint, distance
-    const [turn, drop, dist] = ({ face: [-0.35, 0.03, 0.66], hair: [-0.62, 0.02, 0.72], ear: [-1.05, 0.06, 0.5], chest: [-0.25, 0.16, 1.1], torso: [-0.22, 0.33, 1.85] } as const)[view]
+    const [turn, drop, dist] = ({ face: [-0.35, 0.03, 0.66], hair: [-0.62, 0.02, 0.72], ear: [-1.05, 0.06, 0.5], chest: [-0.25, 0.16, 1.1], torso: [-0.22, 0.33, 1.85], portrait: [-0.2, 0.045, 0.6] } as const)[view]
     rig.root.rotation.y = turn
     rig.animate(0, 0)
     scene.add(rig.root)

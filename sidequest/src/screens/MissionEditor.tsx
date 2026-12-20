@@ -384,7 +384,7 @@ export function MissionEditor() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-midnight via-midnight/95 to-transparent px-5 pt-8 pb-[calc(var(--safe-bottom)+16px)]">
+      <div className="dock fixed inset-x-0 bottom-0 z-40 px-5 pt-3 pb-[calc(var(--safe-bottom)+16px)]">
         <div className="mx-auto max-w-xl">
           <div className="mb-3 flex items-center justify-between">
             <Rewards xp={rewards.xp} credits={rewards.credits} bond={rewards.bond} compact />
