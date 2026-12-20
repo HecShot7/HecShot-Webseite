@@ -1565,7 +1565,7 @@ export function LevelAvatar({ profile, size = 56, progress, level }: { profile: 
   const c = 2 * Math.PI * r
   return (
     <div className="relative" style={{ width: size + 12, height: size + 12 }}>
-      <svg className="absolute inset-0 -rotate-90" width={size + 12} height={size + 12}>
+      <svg className="absolute inset-0 -rotate-90 overflow-visible" width={size + 12} height={size + 12} style={{ filter: 'drop-shadow(0 0 4px rgb(242 206 131 / .55))' }}>
         <circle cx={(size + 12) / 2} cy={(size + 12) / 2} r={r} stroke="rgb(243 239 239 / .12)" strokeWidth="3" fill="none" />
         <circle
           cx={(size + 12) / 2}
@@ -1577,7 +1577,7 @@ export function LevelAvatar({ profile, size = 56, progress, level }: { profile: 
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - Math.min(1, Math.max(0, progress)))}
-          style={{ transition: 'stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)', filter: 'drop-shadow(0 0 4px rgb(242 206 131 / .6))' }}
+          style={{ transition: 'stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)' }}
         />
       </svg>
       <div className="absolute" style={{ inset: 6 }}>

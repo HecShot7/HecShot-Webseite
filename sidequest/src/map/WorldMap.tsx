@@ -70,6 +70,8 @@ export interface WorldMapHandle {
 export interface Props {
   points: MapPoint[]
   player: Pos | null
+  /** picture of the player's own 3D face for the position blip */
+  playerFace?: string | null
   route: { lat: number; lng: number } | null
   draft: { lat: number; lng: number } | null
   onPointClick(id: string): void
@@ -378,16 +380,36 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
       playerMarker.current = null
       return
     }
-    if (!playerMarker.current) {
-      const node = document.createElement('div')
-      node.setAttribute('aria-label', 'Dein Standort')
-      node.innerHTML = `<div style="position:relative;width:22px;height:22px">
+    const html = props.playerFace
+      ? `<div style="position:relative;width:44px;height:52px">
+        <span class="marker-pulse" style="position:absolute;left:2px;top:2px;width:40px;height:40px;border-radius:999px;background:#A18AFF55"></span>
+        <span style="position:absolute;left:2px;top:2px;width:40px;height:40px;border-radius:999px;overflow:hidden;border:3px solid #F3EFEF;box-shadow:0 0 18px #A18AFF;background:radial-gradient(circle at 50% 30%,#3a3350,#1b1924)">
+          <img src="${props.playerFace}" alt="" style="width:100%;height:100%;object-fit:cover" draggable="false"/>
+        </span>
+        <span style="position:absolute;left:17px;top:41px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid #F3EFEF"></span>
+      </div>`
+      : `<div style="position:relative;width:22px;height:22px">
         <span class="marker-pulse" style="position:absolute;inset:0;border-radius:999px;background:#A18AFF55"></span>
         <span style="position:absolute;inset:3px;border-radius:999px;background:#A18AFF;border:3px solid #F3EFEF;box-shadow:0 0 16px #A18AFF"></span>
       </div>`
-      playerMarker.current = new maplibregl.Marker({ element: node }).setLngLat([props.player.lng, props.player.lat]).addTo(m)
-    } else playerMarker.current.setLngLat([props.player.lng, props.player.lat])
-  }, [props.player])
+    if (!playerMarker.current) {
+      const node = document.createElement('div')
+      node.setAttribute('aria-label', 'Dein Standort')
+      node.innerHTML = html
+      playerMarker.current = new maplibregl.Marker({ element: node, anchor: props.playerFace ? 'bottom' : 'center' }).setLngLat([props.player.lng, props.player.lat]).addTo(m)
+    } else {
+      playerMarker.current.setLngLat([props.player.lng, props.player.lat])
+      const node = playerMarker.current.getElement()
+      if (node.innerHTML !== html) {
+        // the anchor differs between dot and blip: rebuild the marker
+        playerMarker.current.remove()
+        const fresh = document.createElement('div')
+        fresh.setAttribute('aria-label', 'Dein Standort')
+        fresh.innerHTML = html
+        playerMarker.current = new maplibregl.Marker({ element: fresh, anchor: props.playerFace ? 'bottom' : 'center' }).setLngLat([props.player.lng, props.player.lat]).addTo(m)
+      }
+    }
+  }, [props.player, props.playerFace])
 
   // draft pin (long-press target)
   useEffect(() => {

@@ -19,6 +19,7 @@ import type { Activity } from '../game/activities'
 const SpotActivityList = lazy(() => import('./SpotActivities').then((m) => ({ default: m.SpotActivityList })))
 const ActivitySheet = lazy(() => import('./SpotActivities').then((m) => ({ default: m.ActivitySheet })))
 import { prefs } from '../lib/prefs'
+import { useFace } from '../components/Thumb3D'
 
 const PLACE_STYLE: Record<SavedLocationKind, { color: string; icon: string; label: string }> = {
   favorite: { color: '#F2CE83', icon: 'star', label: 'Lieblingsort' },
@@ -32,6 +33,7 @@ const TRACK_KEY = 'sq-tracked-mission'
 
 export function World({ visible }: { visible: boolean }) {
   const s = useSnap()
+  const face = useFace(s.me.avatar, s.me.look)
   const { act, toast, backend } = useGame()
   const mapRef = useRef<WorldMapHandle>(null)
   const [consent, setConsent] = useState(hasLocationConsent)
@@ -203,6 +205,7 @@ export function World({ visible }: { visible: boolean }) {
         ref={mapRef}
         points={points}
         player={pos}
+        playerFace={face}
         route={target}
         draft={press}
         onPointClick={(id) => {

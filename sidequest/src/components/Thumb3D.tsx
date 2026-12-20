@@ -44,3 +44,30 @@ export function Thumb3D({ avatar, look, view, className = '' }: { avatar: Avatar
   if (shot) return <img src={shot.url} alt="" draggable={false} className={`object-cover ${className}`} />
   return <AvatarArt config={avatar} view="face" className={className} />
 }
+
+/** URL of the character's 3D portrait once drawn (null until then, or without WebGL) */
+export function useFace(avatar: AvatarConfig, look: Look) {
+  const key = JSON.stringify([avatar, look])
+  const [shot, setShot] = useState<{ key: string; url: string } | null>(null)
+  useEffect(() => {
+    if (typeof document === 'undefined' || !webgl()) return
+    let live = true
+    let release = () => {}
+    import('../three/thumbs').then(({ thumb }) => {
+      if (!live) return
+      const t = thumb(avatar, look, 'portrait')
+      release = t.release
+      t.url.then(
+        (url) => live && setShot({ key, url }),
+        () => undefined,
+      )
+    })
+    return () => {
+      live = false
+      release()
+    }
+    // the key covers avatar and look
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return shot?.key === key ? shot.url : null
+}
