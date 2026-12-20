@@ -445,7 +445,14 @@ function addWear(ctx: Ctx, set: WearSet, sel: Selection, hairC: string) {
   }
   const waist = ctx.data.base ? restWaist(ctx) : 0
   const t = sel.outfitTint
-  piece(sel.outfit, t ? { tint: new THREE.Color(t.color), tintK: t.k, splitY: t.upper ? waist : undefined } : {})
+  const outfit = piece(sel.outfit, t ? { tint: new THREE.Color(t.color), tintK: t.k, splitY: t.upper ? waist : undefined } : {})
+  // shoe shafts sit a few millimetres into slim trouser hems: the hem wins the depth test there
+  if (outfit) {
+    const m = outfit.material as THREE.Material
+    m.polygonOffset = true
+    m.polygonOffsetFactor = -4
+    m.polygonOffsetUnits = -16
+  }
   piece(sel.shoes)
   piece(sel.hat, sel.hatTint ? { tint: new THREE.Color(sel.hatTint), tintK: 0.85 } : {})
   const hc = new THREE.Color(hairC)
