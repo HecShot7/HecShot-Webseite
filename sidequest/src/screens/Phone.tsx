@@ -149,8 +149,11 @@ export function Phone() {
                   else if (n.type.startsWith('connection') || n.type === 'duo_level') navigate('crew')
                 }}
               >
-                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/5">
-                  <Icon name={NOTE_ICON[n.type] ?? 'bell'} size={18} className={n.readAt ? 'text-mute' : 'text-pink'} />
+                <span
+                  className="mt-0.5 grid h-9 w-9 shrink-0 rotate-45 place-items-center rounded-xl"
+                  style={{ background: `${NOTE_COLOR[n.type] ?? '#a7a1b5'}${n.readAt ? '14' : '26'}`, boxShadow: n.readAt ? undefined : `0 0 14px -4px ${NOTE_COLOR[n.type] ?? '#a7a1b5'}` }}
+                >
+                  <Icon name={NOTE_ICON[n.type] ?? 'bell'} size={17} className="-rotate-45" style={{ color: NOTE_COLOR[n.type] ?? '#F498C3', opacity: n.readAt ? 0.7 : 1 }} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="display block text-lg leading-tight">{n.title}</span>
@@ -166,7 +169,19 @@ export function Phone() {
   )
 }
 
+const NOTE_COLOR: Record<string, string> = {
+  mission_new: '#F498C3',
+  mission_update: '#FFAD76',
+  mission_complete: '#80D5AF',
+  level_up: '#F2CE83',
+  connection_request: '#A18AFF',
+  connection_accepted: '#A18AFF',
+  duo_level: '#F498C3',
+  achievement: '#F2CE83',
+}
+
 const NOTE_ICON: Record<string, string> = {
+  achievement: 'star',
   mission_new: 'quests',
   mission_update: 'flag',
   mission_complete: 'trophy',
@@ -326,7 +341,7 @@ export function Chat({ id }: { id: string }) {
               <button type="button" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition ${menu ? 'rotate-45 bg-pink text-midnight' : 'bg-white/5'}`} onClick={() => setMenu(!menu)} aria-label="Anhänge">
                 <Icon name="plus" />
               </button>
-              <div className="flex min-h-11 flex-1 items-end rounded-[22px] bg-white/[.06] pr-1">
+              <div className="flex min-h-11 min-w-0 flex-1 items-end rounded-[22px] bg-white/[.06] pr-1">
                 <textarea
                   rows={1}
                   value={text}
@@ -339,7 +354,7 @@ export function Chat({ id }: { id: string }) {
                   }}
                   placeholder="Nachricht"
                   maxLength={4000}
-                  className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-4 py-2.5 focus:outline-none"
+                  className="max-h-32 min-h-11 w-0 min-w-0 flex-1 resize-none bg-transparent px-4 py-2.5 focus:outline-none"
                   aria-label="Nachricht"
                 />
                 <button type="button" className="grid h-9 w-9 place-items-center text-mute" onClick={() => setEmoji(!emoji)} aria-label="Emojis">
