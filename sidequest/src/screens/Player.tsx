@@ -1,3 +1,4 @@
+import { StreakCard } from '../components/StreakCard'
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { unlockProgressOf, useGame, useSnap } from '../lib/store'
@@ -92,6 +93,7 @@ export function Player() {
       </div>
 
       <div className="mt-7 space-y-7 px-4">
+        <StreakCard />
         <div className="grid grid-cols-3 gap-2">
           <Stat icon="xp" color="text-gold" n={num(s.me.xpTotal)} l="Gesamt-XP" />
           <Stat icon="coin" color="text-sunset" n={num(s.me.credits)} l="Credits" />
