@@ -203,10 +203,14 @@ function DailyTab() {
         <div className="flex items-end justify-between">
           <div>
             <div className="label">Heute</div>
-            <div className="display mt-1 text-4xl">
-              {doneToday}
-              <span className="text-mute">/{quests.length}</span>
-            </div>
+            {quests.length ? (
+              <div className="display mt-1 text-4xl">
+                {doneToday}
+                <span className="text-mute">/{quests.length}</span>
+              </div>
+            ) : (
+              <div className="display mt-1 text-2xl text-mute">Noch frei</div>
+            )}
           </div>
           {showCaps && <div className="text-right">
             <div className="label">Eigene XP heute</div>
