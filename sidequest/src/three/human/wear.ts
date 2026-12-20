@@ -228,6 +228,8 @@ export function dyeMaterial(o: DyeOpts) {
     transparent: false,
   })
   if (o.normal) mat.normalScale.set(0.8, 0.8)
+  // hair: no broad mirror sheen from the room light (it greys dark hair at grazing angles); the strand lobes light it
+  if (o.crown) mat.envMapIntensity = 0.3
   const tint = o.tint ?? new THREE.Color(1, 1, 1)
   const uniforms = {
     uDye: { value: o.dye ?? o.map },
@@ -261,8 +263,10 @@ if (abs(vRest.x) > uClip.x || vRest.y < uClip.y) discard;
   if (uMean > 0.0) {
     // strand by strand: the texture's own light and dark around its mean, on the tint
     float s = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)) / uMean;
+    // the see-through tips carry the texture's pale card colour: keep them at the hair's own tone
+    s = mix(min(s, 1.0), s, smoothstep(0.25, 0.75, diffuseColor.a));
     gS = s;
-    dyed = uTint * clamp(0.25 + s * 0.75, 0.0, 2.5) + vec3(0.012) * clamp(s - 1.0, 0.0, 2.0);
+    dyed = uTint * clamp(0.25 + s * 0.75, 0.0, 2.5) + max(uTint, vec3(0.006)) * 0.4 * clamp(s - 1.0, 0.0, 2.0);
   }
   diffuseColor.rgb = mix(diffuseColor.rgb, dyed, k);
   if (uFade > -5.0) diffuseColor.a *= mix(0.4, 1.0, smoothstep(uFade - 0.004, uFade + 0.001, vRest.y));
@@ -283,11 +287,13 @@ if (uStrand > 0.5) {
   float t1 = dot(normalize(T + Nn * 0.1), H), t2 = dot(normalize(T - Nn * 0.15), H);
   float s1 = pow(sqrt(max(0.0, 1.0 - t1 * t1)), 90.0), s2 = pow(sqrt(max(0.0, 1.0 - t2 * t2)), 22.0);
   float lit = clamp(dot(Nn, L) * 0.5 + 0.5, 0.0, 1.0);
-  float brk = clamp(0.35 + gS * 0.65, 0.0, 1.8);
+  float brk = clamp(0.35 + gS * 0.65, 0.0, 1.3);
+  // the plain GGX sheen greys dark hair where cards face the light: the strand lobes replace most of it
+  reflectedLight.directSpecular *= 0.25;
   reflectedLight.directSpecular += (vec3(0.07) * s1 + diffuseColor.rgb * 0.5 * s2) * lit * brk;
 }`,
       )
   }
-  mat.customProgramCacheKey = () => 'sq-dye-v5'
+  mat.customProgramCacheKey = () => 'sq-dye-v6'
   return mat
 }
