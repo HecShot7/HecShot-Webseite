@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Look } from '../game/look'
-import type { AvatarConfig } from '../game/wardrobe'
+import type { AvatarConfig, Slot } from '../game/wardrobe'
 import type { ThumbView } from '../three/thumbs'
 import { AvatarArt } from './Avatar'
 
@@ -16,6 +16,9 @@ function webgl() {
   }
   return gl
 }
+
+/** which 3D close-up shows an item of this slot best (others keep the 2D picture) */
+export const THUMB3D: Partial<Record<Slot, ThumbView>> = { hair: 'hair', hairColor: 'hair', beard: 'face', head: 'hair', face: 'face', ear: 'ear', makeup: 'face', neck: 'chest', top: 'torso', tattoo: 'torso', eyeColor: 'face', brows: 'face', marks: 'face' }
 
 /** a picker thumbnail of the real 3D character; the 2D portrait stands in until it is drawn */
 export function Thumb3D({ avatar, look, view, className = '' }: { avatar: AvatarConfig; look: Look; view: ThumbView; className?: string }) {
@@ -41,7 +44,9 @@ export function Thumb3D({ avatar, look, view, className = '' }: { avatar: Avatar
     // the key covers avatar, look and view
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  if (shot) return <img src={shot.url} alt="" draggable={false} className={`object-cover ${className}`} />
+  if (shot?.key === key) return <img src={shot.url} alt="" draggable={false} className={`object-cover ${className}`} />
+  // while the 3D picture is drawn: a quiet shimmer, not a different-looking 2D figure
+  if (typeof document !== 'undefined' && webgl()) return <div className={`thumb-wait ${className}`} aria-hidden />
   return <AvatarArt config={avatar} view="face" className={className} />
 }
 

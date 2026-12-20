@@ -1,3 +1,5 @@
+import { THUMB3D, Thumb3D } from '../components/Thumb3D'
+import { Character3D } from '../components/Character3D'
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { unlockProgressOf, useGame, useSnap } from '../lib/store'
@@ -6,7 +8,7 @@ import { AvatarArt } from '../components/Avatar'
 import { Icon } from '../components/Icon'
 import { Bar, useConfirm } from '../components/ui'
 import { DemoBackend } from '../lib/backend/demo'
-import { canWear, FACE_SLOTS, isFree, ITEM, ITEMS, itemsFor, lockReason, RARITY, shopLink, SLOT_LABEL, STORES, type Item, type Slot, type StoreId } from '../game/wardrobe'
+import { canWear, FACE_SLOTS, isFree, ITEM, ITEMS, itemsFor, lockReason, RARITY, shopLink, SLOT_LABEL, STORES, type AvatarConfig, type Item, type Slot, type StoreId } from '../game/wardrobe'
 import { num } from '../lib/format'
 import { sfx } from '../lib/sfx'
 
@@ -90,7 +92,7 @@ function ShopHome() {
             >
               <div className="absolute inset-y-0 right-0 w-1/2 opacity-60" style={{ background: `radial-gradient(80% 90% at 100% 50%, ${st.color}2e, transparent 70%)` }} />
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl">
-                <AvatarArt config={{ ...s.me.avatar, [ITEM[SIGNATURE[st.id]].slot]: SIGNATURE[st.id] }} className="h-full w-full" />
+                <Thumb3D avatar={{ ...s.me.avatar, [ITEM[SIGNATURE[st.id]].slot]: SIGNATURE[st.id] }} look={s.me.look} view={THUMB3D[ITEM[SIGNATURE[st.id]].slot] ?? 'portrait'} className="h-full w-full bg-[radial-gradient(circle_at_50%_30%,#3a3350,#1b1924)]" />
               </div>
               <div className="relative min-w-0 flex-1">
                 <div className="display -mx-3 -my-2 truncate px-3 py-2 text-2xl leading-tight" style={{ color: st.color, textShadow: `0 0 10px ${st.color}77` }}>
@@ -258,8 +260,8 @@ function Store({ id, initialItem }: { id: StoreId; initialItem: string | null })
         </div>
         <div className="relative mx-auto mt-5 aspect-square w-56">
           <div className="absolute inset-0 rounded-full blur-2xl" style={{ background: `${st.color}55` }} />
-          <motion.div key={JSON.stringify(tryOn)} initial={{ scale: 0.96, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} className="relative h-full w-full overflow-hidden rounded-[40px] border-2 border-white/10">
-            <AvatarArt config={tryOn} className="h-full w-full" />
+          <motion.div initial={{ scale: 0.96, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} className="relative h-full w-full overflow-hidden rounded-[40px] border-2 border-white/10">
+            <Character3D avatar={tryOn} look={s.me.look} focus={selected && ['top', 'tattoo', 'neck', 'build'].includes(selected.slot) ? 'torso' : selected?.slot === 'scene' ? 'body' : 'face'} className="h-full w-full" />
           </motion.div>
           {selected && worn[selected.slot] !== selected.id && (
             <div className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-midnight/85 px-3 py-1 font-cond text-xs font-bold tracking-widest uppercase">Anprobe</div>
@@ -379,9 +381,15 @@ function RarityTag({ item }: { item: Item }) {
 }
 
 function Thumb({ item, base, size, dim, className = '' }: { item: Item; base: Record<string, string>; size: number; dim?: boolean; className?: string }) {
+  const look = useSnap().me.look
+  const view = THUMB3D[item.slot]
   return (
     <div className={`relative shrink-0 overflow-hidden rounded-xl bg-asphalt ${className}`} style={size ? { width: size, height: size } : undefined}>
-      <AvatarArt config={{ ...base, [item.slot]: item.id }} view={FACE_SLOTS.includes(item.slot) ? 'face' : 'full'} className={`h-full w-full ${dim ? 'opacity-45 grayscale-[.5]' : ''}`} />
+      {view ? (
+        <Thumb3D avatar={{ ...(base as AvatarConfig), [item.slot]: item.id }} look={look} view={view} className={`h-full w-full ${dim ? 'opacity-45 grayscale-[.5]' : ''}`} />
+      ) : (
+        <AvatarArt config={{ ...base, [item.slot]: item.id }} view={FACE_SLOTS.includes(item.slot) ? 'face' : 'full'} className={`h-full w-full ${dim ? 'opacity-45 grayscale-[.5]' : ''}`} />
+      )}
       {dim && (
         <span className="absolute inset-0 grid place-items-center text-ink/90">
           <Icon name="lock" size={size && size < 56 ? 16 : 20} strokeWidth={2.2} />

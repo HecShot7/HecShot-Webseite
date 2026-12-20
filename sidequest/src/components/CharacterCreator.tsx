@@ -257,7 +257,7 @@ function Range({ label, min, max, value, lo = -1, onChange }: { label: string; m
 }
 
 /** slots whose pieces the 3D character shows: their thumbnails are drawn from it */
-const THUMB3D: Partial<Record<Slot, ThumbView>> = { hair: 'hair', beard: 'face', head: 'hair', face: 'face', ear: 'ear', makeup: 'face', neck: 'chest', top: 'torso' }
+const CREATOR3D: Partial<Record<Slot, ThumbView>> = { hair: 'hair', beard: 'face', head: 'hair', face: 'face', ear: 'ear', makeup: 'face', neck: 'chest', top: 'torso' }
 
 function Option({ item, value, look, active, wearable, owned, progress, onPick }: { item: Item; value: AvatarConfig; look: Look; active: boolean; wearable: boolean; owned: boolean; progress: UnlockProgress; onPick(): void }) {
   const lock = lockReason(item, progress)
@@ -292,8 +292,8 @@ function Option({ item, value, look, active, wearable, owned, progress, onPick }
   return (
     <button onClick={onPick} aria-label={label} aria-pressed={active} className="flex w-[76px] flex-col items-center gap-1 text-center">
       <span className={`relative block h-[68px] w-[68px] overflow-hidden rounded-2xl bg-asphalt transition ${ring}`} style={rarity ? { boxShadow: `inset 0 0 0 1.5px ${rarity}` } : undefined}>
-        {THUMB3D[item.slot] ? (
-          <Thumb3D avatar={thumb} look={look} view={THUMB3D[item.slot]!} className={`h-full w-full ${wearable ? '' : 'opacity-45 grayscale-[.4]'}`} />
+        {CREATOR3D[item.slot] ? (
+          <Thumb3D avatar={thumb} look={look} view={CREATOR3D[item.slot]!} className={`h-full w-full ${wearable ? '' : 'opacity-45 grayscale-[.4]'}`} />
         ) : (
           <AvatarArt config={thumb} view={FACE_SLOTS.includes(item.slot) ? 'face' : 'full'} className={`h-full w-full ${wearable ? '' : 'opacity-45 grayscale-[.4]'}`} />
         )}
