@@ -6,6 +6,7 @@ import { Avatar } from './Avatar'
 import { Icon } from './Icon'
 import { sfx } from '../lib/sfx'
 import { prefs } from '../lib/prefs'
+import { streak } from '../game/streak'
 import type { RewardResult } from '../lib/types'
 
 function Counter({ to, delay, className }: { to: number; delay: number; className?: string }) {
@@ -34,6 +35,8 @@ function Overlay({ r, onDone }: { r: RewardResult; onDone(): void }) {
   const creator = r.creatorId && snap?.profiles[r.creatorId] && r.creatorId !== snap.me.id ? snap.profiles[r.creatorId] : null
   const before = levelProgress(Math.max(0, r.xpTotal - r.xp), cfg)
   const after = levelProgress(r.xpTotal, cfg)
+  // shown only once the snapshot already counts today: never a number the data does not back
+  const st = snap ? streak(snap) : null
 
   useEffect(() => {
     sfx.complete()
@@ -148,6 +151,11 @@ function Overlay({ r, onDone }: { r: RewardResult; onDone(): void }) {
               </div>
             </motion.div>
 
+            {st?.today && st.days >= 2 && (
+              <motion.div className="mt-5 inline-flex items-center gap-2 rounded-full bg-sunset/15 px-4 py-2 font-cond font-bold tracking-wider text-sunset uppercase" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 1.4 }}>
+                <Icon name="flame" size={16} /> Serie · {st.days} Tage am Stück
+              </motion.div>
+            )}
             {duoUp && (
               <motion.div className="mt-5 inline-flex items-center gap-2 rounded-full bg-pink/15 px-4 py-2 font-cond font-bold tracking-wider text-pink uppercase" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 1.6 }}>
                 <Icon name="bond" size={16} /> Duo Level {r.duoLevelAfter} · {duoRankForLevel(r.duoLevelAfter!, cfg)}

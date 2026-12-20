@@ -95,7 +95,7 @@ export function CharacterCreator({
                   ['body', 'Ganz'],
                 ] as const
               ).map(([f, label]) => (
-                <button key={f} className="chip !bg-midnight/70 !py-1 text-xs backdrop-blur" aria-pressed={focus === f} onClick={() => setView(f)}>
+                <button key={f} className={`chip !py-1 text-xs backdrop-blur ${focus === f ? '' : '!bg-midnight/70'}`} aria-pressed={focus === f} onClick={() => setView(f)}>
                   {label}
                 </button>
               ))}
